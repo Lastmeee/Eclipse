@@ -49,6 +49,7 @@ public sealed class PowerAndConfigService
                 {
                     if (cfg.CpuFanCurve.Count != 8) cfg.CpuFanCurve = AppConfiguration.DefaultCpuCurve();
                     if (cfg.GpuFanCurve.Count != 8) cfg.GpuFanCurve = AppConfiguration.DefaultGpuCurve();
+                    if (cfg.MidFanCurve.Count != 8) cfg.MidFanCurve = AppConfiguration.DefaultMidCurve();
                     return cfg;
                 }
             }

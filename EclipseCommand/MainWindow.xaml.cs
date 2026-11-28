@@ -42,6 +42,7 @@ public partial class MainWindow : Window
 
         CpuFanEditor.CurveChanged += OnFanCurveEdited;
         GpuFanEditor.CurveChanged += OnFanCurveEdited;
+        MidFanEditor.CurveChanged += OnFanCurveEdited;
 
         Loaded += OnWindowLoaded;
         StateChanged += OnWindowStateChanged;
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
     {
         CpuFanEditor.SetPoints(_viewModel.CpuFanCurve);
         GpuFanEditor.SetPoints(_viewModel.GpuFanCurve);
+        MidFanEditor.SetPoints(_viewModel.MidFanCurve);
         ThermalChartControl.UpdateSamples(_viewModel.TelemetryHistory);
 
         MediaColor initialColor = ParseColor(_viewModel.AuraColorHex, MediaColor.FromRgb(0xE1, 0x1D, 0x48));
@@ -90,12 +92,14 @@ public partial class MainWindow : Window
     {
         CpuFanEditor.SetLiveTemperature(cpuTemp);
         GpuFanEditor.SetLiveTemperature(gpuTemp);
+        MidFanEditor.SetLiveTemperature(cpuTemp);
     }
 
     private void OnFanCurvesReloaded()
     {
         CpuFanEditor.SetPoints(_viewModel.CpuFanCurve);
         GpuFanEditor.SetPoints(_viewModel.GpuFanCurve);
+        MidFanEditor.SetPoints(_viewModel.MidFanCurve);
     }
 
     private void OnFanCurveEdited()
@@ -218,6 +222,7 @@ public partial class MainWindow : Window
 
         CpuFanEditor.CurveChanged -= OnFanCurveEdited;
         GpuFanEditor.CurveChanged -= OnFanCurveEdited;
+        MidFanEditor.CurveChanged -= OnFanCurveEdited;
 
         DisposeTrayIcon();
         _viewModel.Dispose();

@@ -29,8 +29,10 @@ public sealed class AsusAcpiService : IDisposable
 
     public const uint DevCpuFanSpeed = 0x00110013;
     public const uint DevGpuFanSpeed = 0x00110014;
+    public const uint DevMidFanSpeed = 0x00110031;
     public const uint DevCpuFanCurve = 0x00110024;
     public const uint DevGpuFanCurve = 0x00110025;
+    public const uint DevMidFanCurve = 0x00110032;
 
     public const uint DevPptSppt = 0x001200A0;
     public const uint DevPptSpl = 0x001200A3;
@@ -52,6 +54,7 @@ public sealed class AsusAcpiService : IDisposable
     public bool IsAcpiConnected => _acpiHandle is { IsInvalid: false, IsClosed: false };
     public bool HasHidAuraDevice { get; private set; }
     public string ConnectionSummary { get; private set; } = "Initializing...";
+    public AsusHardwareCapabilities Capabilities { get; private set; } = new();
 
     public event Action<string>? LogMessage;
     public event Action? ArmouryKeyPressed;
@@ -193,9 +196,113 @@ public sealed class AsusAcpiService : IDisposable
         }
     }
 
+    public bool IsDeviceSupported(uint deviceId)
+    {
+        if (!IsAcpiConnected) return false;
+        int val = DeviceGet(deviceId);
+        return val >= 0 && (val & 0x10000) != 0;
+    }
+
+    public AsusHardwareCapabilities ProbeCapabilities(string systemModel, string cpuName, bool hasDiscreteGpu)
+    {
+        var caps = new AsusHardwareCapabilities();
+
+        string modelUpper = (systemModel ?? string.Empty).ToUpperInvariant();
+        string cpuUpper = (cpuName ?? string.Empty).ToUpperInvariant();
+
+        if (modelUpper.Contains("ROG") || modelUpper.Contains("ZEPHYRUS") ||
+            modelUpper.Contains("STRIX") || modelUpper.Contains("SCAR") ||
+            modelUpper.Contains("FLOW") || modelUpper.StartsWith("GA") ||
+            modelUpper.StartsWith("GU") || modelUpper.StartsWith("GX") ||
+            modelUpper.StartsWith("GZ"))
+        {
+            caps.Series = AsusSeries.Rog;
+        }
+        else if (modelUpper.Contains("TUF") || modelUpper.StartsWith("FA") || modelUpper.StartsWith("FX"))
+        {
+            caps.Series = AsusSeries.Tuf;
+        }
+        else
+        {
+            caps.Series = AsusSeries.Generic;
+        }
+
+        caps.CpuVendor = cpuUpper.Contains("INTEL") ? CpuVendor.Intel : CpuVendor.Amd;
+        caps.SupportsFppt = caps.CpuVendor == CpuVendor.Amd;
+
+        if (caps.CpuVendor == CpuVendor.Intel)
+        {
+            caps.MaxSplWatts = 175;
+            caps.MaxSpptWatts = 200;
+            caps.MaxFpptWatts = 200;
+        }
+        else if (caps.Series == AsusSeries.Rog)
+        {
+            caps.MaxSplWatts = 140;
+            caps.MaxSpptWatts = 165;
+            caps.MaxFpptWatts = 185;
+        }
+
+        // Compact 13"/14"/16" gaming chassis without NumPad
+        caps.CompactKeyboardLayout =
+            modelUpper.Contains("A14") || modelUpper.Contains("FA401") ||
+            modelUpper.Contains("G14") || modelUpper.Contains("GA40") ||
+            modelUpper.Contains("M16") || modelUpper.Contains("GU60") ||
+            modelUpper.Contains("GA605") || modelUpper.Contains("FLOW") ||
+            modelUpper.Contains("X13") || modelUpper.Contains("X16") ||
+            modelUpper.Contains("Z13") || modelUpper.Contains("G16");
+
+        HasHidAuraDevice = DetectAuraHidDevices();
+        caps.SupportsRogHidAura = HasHidAuraDevice;
+
+        if (IsAcpiConnected)
+        {
+            caps.SupportsPerformanceMode = IsDeviceSupported(DevPerformanceMode);
+            caps.SupportsGpuEco = hasDiscreteGpu && IsDeviceSupported(DevGpuEco);
+            caps.SupportsGpuMux = hasDiscreteGpu && IsDeviceSupported(DevGpuMux);
+            caps.SupportsPanelOverdrive = IsDeviceSupported(DevPanelOverdrive);
+            caps.SupportsBatteryLimit = IsDeviceSupported(DevBatteryLimit);
+            caps.SupportsMidFan = IsDeviceSupported(DevMidFanSpeed);
+
+            bool tuf1 = IsDeviceSupported(DevTufKeyboard);
+            bool tuf2 = IsDeviceSupported(DevTufKeyboard2);
+            caps.SupportsTufRgb = tuf1 || tuf2;
+            caps.SupportsTufRgbV2 = !tuf1 && tuf2;
+            caps.SupportsTufKbState = IsDeviceSupported(DevTufKeyboardState);
+            caps.SupportsAcpiBrightness = IsDeviceSupported(DevTufKeyboardBrightness);
+
+            if (caps.SupportsTufRgb)
+                caps.AuraBackend = AuraBackendKind.TufAcpi;
+            else if (caps.SupportsRogHidAura)
+                caps.AuraBackend = AuraBackendKind.RogUsbHid;
+            else if (caps.SupportsAcpiBrightness)
+                caps.AuraBackend = AuraBackendKind.AcpiBrightnessOnly;
+            else
+                caps.AuraBackend = AuraBackendKind.Simulation;
+        }
+        else
+        {
+            caps.AuraBackend = AuraBackendKind.Simulation;
+        }
+
+        Capabilities = caps;
+        Log($"Profile: {caps.Series} | CPU={caps.CpuVendor} | Aura={caps.AuraBackend} | MidFan={caps.SupportsMidFan} | Eco={caps.SupportsGpuEco} | MUX={caps.SupportsGpuMux}");
+        return caps;
+    }
+
     public int GetFanRpm(bool isGpu)
     {
         int raw = DeviceGet(isGpu ? DevGpuFanSpeed : DevCpuFanSpeed);
+        return DecodeFanRpm(raw);
+    }
+
+    public int GetMidFanRpm()
+    {
+        return DecodeFanRpm(DeviceGet(DevMidFanSpeed));
+    }
+
+    private static int DecodeFanRpm(int raw)
+    {
         if (raw <= 0) return -1;
         int masked = raw & 0xFFFF;
         if (masked is <= 0 or > 150) return -1;
@@ -210,13 +317,27 @@ public sealed class AsusAcpiService : IDisposable
 
     public bool SetPowerLimits(int splWatts, int spptWatts, int fpptWatts)
     {
-        int r1 = DeviceSet(DevPptSpl, Math.Clamp(splWatts, 15, 130), $"SPL={splWatts}W");
-        int r2 = DeviceSet(DevPptSppt, Math.Clamp(spptWatts, 15, 145), $"sPPT={spptWatts}W");
-        int r3 = DeviceSet(DevPptFppt, Math.Clamp(fpptWatts, 15, 160), $"fPPT={fpptWatts}W");
+        int r1 = DeviceSet(DevPptSpl, Math.Clamp(splWatts, 15, Capabilities.MaxSplWatts), $"SPL/PL1={splWatts}W");
+        int r2 = DeviceSet(DevPptSppt, Math.Clamp(spptWatts, 15, Capabilities.MaxSpptWatts), $"sPPT/PL2={spptWatts}W");
+        int r3 = Capabilities.SupportsFppt
+            ? DeviceSet(DevPptFppt, Math.Clamp(fpptWatts, 15, Capabilities.MaxFpptWatts), $"fPPT={fpptWatts}W")
+            : 0;
         return r1 == 1 || r2 == 1 || r3 == 1;
     }
 
+    public bool SetMidFanCurve(IReadOnlyList<FanCurvePoint> points)
+    {
+        if (!Capabilities.SupportsMidFan) return false;
+        return SetFanCurveByDevice(DevMidFanCurve, points, "Mid FanCurve");
+    }
+
     public bool SetFanCurve(bool isGpu, IReadOnlyList<FanCurvePoint> points)
+    {
+        uint devId = isGpu ? DevGpuFanCurve : DevCpuFanCurve;
+        return SetFanCurveByDevice(devId, points, isGpu ? "GPU FanCurve" : "CPU FanCurve");
+    }
+
+    private bool SetFanCurveByDevice(uint devId, IReadOnlyList<FanCurvePoint> points, string label)
     {
         if (points.Count != 8) return false;
 
@@ -227,8 +348,7 @@ public sealed class AsusAcpiService : IDisposable
             payload[8 + i] = (byte)Math.Clamp(points[i].SpeedPercent, 0, 100);
         }
 
-        uint devId = isGpu ? DevGpuFanCurve : DevCpuFanCurve;
-        return DeviceSet(devId, payload, isGpu ? "GPU FanCurve" : "CPU FanCurve") == 1;
+        return DeviceSet(devId, payload, label) == 1;
     }
 
     public bool SetBatteryLimit(int limitPercent)
@@ -275,12 +395,13 @@ public sealed class AsusAcpiService : IDisposable
         bool sleep)
     {
         byte hwMode = mode == AuraEffectMode.ThermalReactive ? (byte)AuraEffectMode.Static : (byte)mode;
-
-        // Apply ACPI TUF Keyboard state (boot/awake/sleep)
-        ApplyTufKeyboardPowerState(boot, awake, sleep);
-
-        bool hasAcpiBrightness = IsAcpiConnected && DeviceGet(DevTufKeyboardBrightness) >= 0;
         int clampedBrightness = Math.Clamp(brightness, 0, 3);
+
+        // Apply ACPI TUF Keyboard state (boot/awake/sleep) only if supported
+        if (Capabilities.SupportsTufKbState)
+            ApplyTufKeyboardPowerState(boot, awake, sleep);
+
+        bool hasAcpiBrightness = Capabilities.SupportsAcpiBrightness || (IsAcpiConnected && DeviceGet(DevTufKeyboardBrightness) >= 0);
 
         // Scale RGB channels only if ACPI brightness endpoint is unavailable or brightness == 0
         double scale = hasAcpiBrightness && clampedBrightness > 0 ? 1.0 : clampedBrightness / 3.0;
@@ -288,24 +409,30 @@ public sealed class AsusAcpiService : IDisposable
         byte g = (byte)Math.Round(color.G * scale);
         byte b = (byte)Math.Round(color.B * scale);
 
-        // 1) Try TUF ACPI RGB endpoint (0x00100056 / 0x0010005A)
-        byte[] tufPacket =
-        [
-            0xB4,
-            hwMode,
-            r,
-            g,
-            b,
-            (byte)speed
-        ];
-
-        int res = DeviceSet(DevTufKeyboard, tufPacket, $"TUF Aura {mode} #{r:X2}{g:X2}{b:X2}");
-        if (res != 1 && IsAcpiConnected)
+        // 1) TUF ACPI RGB endpoint (0x00100056 / 0x0010005A)
+        if (Capabilities.SupportsTufRgb || !IsAcpiConnected)
         {
-            tufPacket[0] = 0xB3;
-            DeviceSet(DevTufKeyboard2, tufPacket, $"TUF Aura2 Set #{r:X2}{g:X2}{b:X2}");
-            tufPacket[0] = 0xB4;
-            DeviceSet(DevTufKeyboard2, tufPacket, "TUF Aura2 Apply");
+            byte[] tufPacket =
+            [
+                0xB4,
+                hwMode,
+                r,
+                g,
+                b,
+                (byte)speed
+            ];
+
+            int res = -1;
+            if (!Capabilities.SupportsTufRgbV2)
+                res = DeviceSet(DevTufKeyboard, tufPacket, $"TUF Aura {mode} #{r:X2}{g:X2}{b:X2}");
+
+            if (res != 1 && IsAcpiConnected)
+            {
+                tufPacket[0] = 0xB3;
+                DeviceSet(DevTufKeyboard2, tufPacket, $"TUF Aura2 Set #{r:X2}{g:X2}{b:X2}");
+                tufPacket[0] = 0xB4;
+                DeviceSet(DevTufKeyboard2, tufPacket, "TUF Aura2 Apply");
+            }
         }
 
         // Apply ACPI keyboard brightness after color/mode packet so firmware keeps the requested level
@@ -314,8 +441,11 @@ public sealed class AsusAcpiService : IDisposable
             DeviceSet(DevTufKeyboardBrightness, 0x80 | clampedBrightness, $"TufKbBrightness={clampedBrightness}");
         }
 
-        // 2) Also push via USB HID (0x5D report) if a compatible ASUS Aura HID endpoint exists
-        TryApplyUsbHidAura(hwMode, color, speed, brightness);
+        // 2) ROG USB HID (0x5D report) if a compatible ASUS Aura HID endpoint exists
+        if (HasHidAuraDevice)
+        {
+            TryApplyUsbHidAura(hwMode, color, speed, clampedBrightness, boot, awake, sleep);
+        }
     }
 
     private void ApplyTufKeyboardPowerState(bool boot, bool awake, bool sleep)
@@ -350,7 +480,7 @@ public sealed class AsusAcpiService : IDisposable
         }
     }
 
-    private void TryApplyUsbHidAura(byte mode, Color color, AuraSpeed speed, int brightness)
+    private void TryApplyUsbHidAura(byte mode, Color color, AuraSpeed speed, int brightness, bool boot, bool awake, bool sleep)
     {
         try
         {
@@ -363,6 +493,16 @@ public sealed class AsusAcpiService : IDisposable
                 if (!dev.TryOpen(out var stream)) continue;
                 using (stream)
                 {
+                    // ROG HID power state flags: 0x5D 0xBD 0x01 <boot> <awake> <sleep>
+                    byte[] powerReport = new byte[64];
+                    powerReport[0] = 0x5D;
+                    powerReport[1] = 0xBD;
+                    powerReport[2] = 0x01;
+                    powerReport[3] = (byte)(boot ? 0x03 : 0x00);
+                    powerReport[4] = (byte)(awake ? 0x0C : 0x00);
+                    powerReport[5] = (byte)(sleep ? 0x30 : 0x00);
+                    TrySetFeature(stream, powerReport);
+
                     // Brightness packet: 0x5D 0xBA 0xC5 0xC4 <level 0..3>
                     byte[] brightReport = new byte[64];
                     brightReport[0] = 0x5D;
@@ -396,6 +536,64 @@ public sealed class AsusAcpiService : IDisposable
         {
             // HID device optional on ACPI-only TUF models
         }
+    }
+
+    public string BuildDiagnosticsReport(string systemModel, string cpuName, string dgpuName, string igpuName, IEnumerable<string> recentLogs)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("=== Eclipse Command Hardware Diagnostics ===");
+        sb.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"Model: {systemModel}");
+        sb.AppendLine($"CPU: {cpuName} ({Capabilities.CpuVendor})");
+        sb.AppendLine($"dGPU: {dgpuName}");
+        sb.AppendLine($"iGPU: {igpuName}");
+        sb.AppendLine($"Series: {Capabilities.Series}, CompactKB={Capabilities.CompactKeyboardLayout}, AuraBackend={Capabilities.AuraBackend}");
+        sb.AppendLine($"ATKACPI: {ConnectionSummary} (Connected={IsAcpiConnected})");
+        sb.AppendLine();
+        sb.AppendLine("--- DSTS Capabilities ---");
+
+        (string Name, uint Id)[] checks =
+        [
+            ("PerformanceMode", DevPerformanceMode),
+            ("GpuEco", DevGpuEco),
+            ("GpuMux", DevGpuMux),
+            ("PanelOverdrive", DevPanelOverdrive),
+            ("BatteryLimit", DevBatteryLimit),
+            ("CpuFanRpm", DevCpuFanSpeed),
+            ("GpuFanRpm", DevGpuFanSpeed),
+            ("MidFanRpm", DevMidFanSpeed),
+            ("TufKb", DevTufKeyboard),
+            ("TufKb2", DevTufKeyboard2),
+            ("TufKbState", DevTufKeyboardState),
+            ("KbBrightness", DevTufKeyboardBrightness)
+        ];
+
+        foreach (var (name, id) in checks)
+        {
+            int v = DeviceGet(id);
+            sb.AppendLine($"  {name,-16} (0x{id:X8}): 0x{v:X8} | Supported={v >= 0 && (v & 0x10000) != 0}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("--- ASUS USB/HID Devices (VID 0x0B05) ---");
+        try
+        {
+            foreach (var d in DeviceList.Local.GetHidDevices(AsusUsbVendorId))
+            {
+                sb.AppendLine($"  PID=0x{d.ProductID:X4} In={d.GetMaxInputReportLength()} Out={d.GetMaxOutputReportLength()} Feat={d.GetMaxFeatureReportLength()} Path={d.DevicePath}");
+            }
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"  HID enum failed: {ex.Message}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("--- Recent Logs ---");
+        foreach (string line in recentLogs)
+            sb.AppendLine("  " + line);
+
+        return sb.ToString();
     }
 
     private static void TrySetFeature(HidStream stream, byte[] data)

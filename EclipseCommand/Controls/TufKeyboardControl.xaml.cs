@@ -9,6 +9,16 @@ namespace EclipseCommand.Controls;
 
 public partial class TufKeyboardControl : UserControl
 {
+    public static readonly DependencyProperty IsCompactLayoutProperty =
+        DependencyProperty.Register(nameof(IsCompactLayout), typeof(bool), typeof(TufKeyboardControl),
+            new PropertyMetadata(false, (d, _) => ((TufKeyboardControl)d).RebuildLayout()));
+
+    public bool IsCompactLayout
+    {
+        get => (bool)GetValue(IsCompactLayoutProperty);
+        set => SetValue(IsCompactLayoutProperty, value);
+    }
+
     private readonly List<(Border Box, TextBlock Label, bool IsWasd)> _keyVisuals = new();
     private readonly DispatcherTimer _animTimer;
 
@@ -20,12 +30,18 @@ public partial class TufKeyboardControl : UserControl
     public TufKeyboardControl()
     {
         InitializeComponent();
-        BuildTufA18Layout();
+        BuildLayout();
 
         _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
         _animTimer.Tick += (_, _) => AnimateStep();
         _animTimer.Start();
         Unloaded += (_, _) => _animTimer.Stop();
+    }
+
+    private void RebuildLayout()
+    {
+        BuildLayout();
+        RenderKeys(_baseColor, _brightness / 3.0);
     }
 
     public void UpdateAura(Color color, AuraEffectMode mode, int brightness)
@@ -99,50 +115,62 @@ public partial class TufKeyboardControl : UserControl
         }
     }
 
-    private void BuildTufA18Layout()
+    private void BuildLayout()
     {
         KeysCanvas.Children.Clear();
         _keyVisuals.Clear();
 
-        // Row definitions (14-unit main keyboard + 4-unit numpad on ASUS TUF A18)
-        var rows = new (string Label, double WidthUnits)[][]
-        {
+        // Full-size (18.4-unit with NumPad) vs Compact 14"/16" TUF/ROG (14-unit without NumPad)
+        (string Label, double WidthUnits)[][] rows = IsCompactLayout
+            ?
             [
-                ("ESC", 1.1), ("F1", 1), ("F2", 1), ("F3", 1), ("F4", 1),
-                ("F5", 1), ("F6", 1), ("F7", 1), ("F8", 1), ("F9", 1),
-                ("F10", 1), ("F11", 1), ("F12", 1), ("DEL", 1.1),
-                ("", 0.4), ("PRT", 1), ("HOM", 1), ("PGU", 1), ("PWR", 1)
-            ],
-            [
-                ("`", 1), ("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1),
-                ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("-", 1),
-                ("=", 1), ("BKSP", 1.8),
-                ("", 0.4), ("NUM", 1), ("/", 1), ("*", 1), ("-", 1)
-            ],
-            [
-                ("TAB", 1.4), ("Q", 1), ("W", 1), ("E", 1), ("R", 1), ("T", 1),
-                ("Y", 1), ("U", 1), ("I", 1), ("O", 1), ("P", 1), ("[", 1),
-                ("]", 1), ("\\", 1.4),
-                ("", 0.4), ("7", 1), ("8", 1), ("9", 1), ("+", 1)
-            ],
-            [
-                ("CAPS", 1.7), ("A", 1), ("S", 1), ("D", 1), ("F", 1), ("G", 1),
-                ("H", 1), ("J", 1), ("K", 1), ("L", 1), (";", 1), ("'", 1),
-                ("ENTER", 2.1),
-                ("", 0.4), ("4", 1), ("5", 1), ("6", 1), ("+", 1)
-            ],
-            [
-                ("SHIFT", 2.1), ("Z", 1), ("X", 1), ("C", 1), ("V", 1), ("B", 1),
-                ("N", 1), ("M", 1), (",", 1), (".", 1), ("/", 1), ("SHIFT", 2.7),
-                ("", 0.4), ("1", 1), ("2", 1), ("3", 1), ("ENT", 1)
-            ],
-            [
-                ("CTRL", 1.25), ("FN", 1), ("WIN", 1.1), ("ALT", 1.25),
-                ("SPACE", 5.2),
-                ("ALT", 1.1), ("CTRL", 1.1), ("◄", 0.9), ("▼", 0.9), ("►", 0.9),
-                ("", 0.4), ("0", 2.0), (".", 1), ("ENT", 1)
+                [("ESC", 1.1), ("F1", 1), ("F2", 1), ("F3", 1), ("F4", 1), ("F5", 1), ("F6", 1), ("F7", 1), ("F8", 1), ("F9", 1), ("F10", 1), ("F11", 1), ("F12", 1), ("DEL", 1.1)],
+                [("`", 1), ("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1), ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("-", 1), ("=", 1), ("BKSP", 1.8)],
+                [("TAB", 1.4), ("Q", 1), ("W", 1), ("E", 1), ("R", 1), ("T", 1), ("Y", 1), ("U", 1), ("I", 1), ("O", 1), ("P", 1), ("[", 1), ("]", 1), ("\\", 1.4)],
+                [("CAPS", 1.7), ("A", 1), ("S", 1), ("D", 1), ("F", 1), ("G", 1), ("H", 1), ("J", 1), ("K", 1), ("L", 1), (";", 1), ("'", 1), ("ENTER", 2.1)],
+                [("SHIFT", 2.1), ("Z", 1), ("X", 1), ("C", 1), ("V", 1), ("B", 1), ("N", 1), ("M", 1), (",", 1), (".", 1), ("/", 1), ("SHIFT", 2.7)],
+                [("CTRL", 1.25), ("FN", 1), ("WIN", 1.1), ("ALT", 1.25), ("SPACE", 5.2), ("ALT", 1.1), ("CTRL", 1.1), ("◄", 0.9), ("▼", 0.9), ("►", 0.9)]
             ]
-        };
+            :
+            [
+                [
+                    ("ESC", 1.1), ("F1", 1), ("F2", 1), ("F3", 1), ("F4", 1),
+                    ("F5", 1), ("F6", 1), ("F7", 1), ("F8", 1), ("F9", 1),
+                    ("F10", 1), ("F11", 1), ("F12", 1), ("DEL", 1.1),
+                    ("", 0.4), ("PRT", 1), ("HOM", 1), ("PGU", 1), ("PWR", 1)
+                ],
+                [
+                    ("`", 1), ("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1),
+                    ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("-", 1),
+                    ("=", 1), ("BKSP", 1.8),
+                    ("", 0.4), ("NUM", 1), ("/", 1), ("*", 1), ("-", 1)
+                ],
+                [
+                    ("TAB", 1.4), ("Q", 1), ("W", 1), ("E", 1), ("R", 1), ("T", 1),
+                    ("Y", 1), ("U", 1), ("I", 1), ("O", 1), ("P", 1), ("[", 1),
+                    ("]", 1), ("\\", 1.4),
+                    ("", 0.4), ("7", 1), ("8", 1), ("9", 1), ("+", 1)
+                ],
+                [
+                    ("CAPS", 1.7), ("A", 1), ("S", 1), ("D", 1), ("F", 1), ("G", 1),
+                    ("H", 1), ("J", 1), ("K", 1), ("L", 1), (";", 1), ("'", 1),
+                    ("ENTER", 2.1),
+                    ("", 0.4), ("4", 1), ("5", 1), ("6", 1), ("+", 1)
+                ],
+                [
+                    ("SHIFT", 2.1), ("Z", 1), ("X", 1), ("C", 1), ("V", 1), ("B", 1),
+                    ("N", 1), ("M", 1), (",", 1), (".", 1), ("/", 1), ("SHIFT", 2.7),
+                    ("", 0.4), ("1", 1), ("2", 1), ("3", 1), ("ENT", 1)
+                ],
+                [
+                    ("CTRL", 1.25), ("FN", 1), ("WIN", 1.1), ("ALT", 1.25),
+                    ("SPACE", 5.2),
+                    ("ALT", 1.1), ("CTRL", 1.1), ("◄", 0.9), ("▼", 0.9), ("►", 0.9),
+                    ("", 0.4), ("0", 2.0), (".", 1), ("ENT", 1)
+                ]
+            ];
+
+        KeysCanvas.Width = IsCompactLayout ? 360 : 476;
 
         const double unitW = 24.0;
         const double keyH = 16.5;

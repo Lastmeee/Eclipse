@@ -41,6 +41,53 @@ public enum ThemePresetId
     CrimsonField
 }
 
+public enum AsusSeries
+{
+    Tuf,
+    Rog,
+    Generic
+}
+
+public enum CpuVendor
+{
+    Amd,
+    Intel
+}
+
+public enum AuraBackendKind
+{
+    Simulation,
+    TufAcpi,
+    RogUsbHid,
+    AcpiBrightnessOnly
+}
+
+public sealed class AsusHardwareCapabilities
+{
+    public AsusSeries Series { get; set; } = AsusSeries.Tuf;
+    public CpuVendor CpuVendor { get; set; } = CpuVendor.Amd;
+    public AuraBackendKind AuraBackend { get; set; } = AuraBackendKind.TufAcpi;
+    public bool CompactKeyboardLayout { get; set; }
+
+    public bool SupportsPerformanceMode { get; set; } = true;
+    public bool SupportsGpuEco { get; set; } = true;
+    public bool SupportsGpuMux { get; set; } = true;
+    public bool SupportsPanelOverdrive { get; set; } = true;
+    public bool SupportsBatteryLimit { get; set; } = true;
+    public bool SupportsMidFan { get; set; } = false;
+    public bool SupportsFppt { get; set; } = true;
+
+    public bool SupportsTufRgb { get; set; } = true;
+    public bool SupportsTufRgbV2 { get; set; } = false;
+    public bool SupportsTufKbState { get; set; } = true;
+    public bool SupportsAcpiBrightness { get; set; } = true;
+    public bool SupportsRogHidAura { get; set; } = false;
+
+    public int MaxSplWatts { get; set; } = 130;
+    public int MaxSpptWatts { get; set; } = 145;
+    public int MaxFpptWatts { get; set; } = 160;
+}
+
 public sealed class FanCurvePoint
 {
     public int TemperatureC { get; set; }
@@ -79,6 +126,7 @@ public sealed class HardwareSnapshot
 
     public int CpuFanRpm { get; set; }
     public int GpuFanRpm { get; set; }
+    public int MidFanRpm { get; set; }
 
     public double SsdTempC { get; set; }
     public double RamUsedGb { get; set; }
@@ -144,7 +192,20 @@ public sealed class AppConfiguration
 
     public List<FanCurvePoint> CpuFanCurve { get; set; } = DefaultCpuCurve();
     public List<FanCurvePoint> GpuFanCurve { get; set; } = DefaultGpuCurve();
+    public List<FanCurvePoint> MidFanCurve { get; set; } = DefaultMidCurve();
     public List<ScenarioRule> Scenarios { get; set; } = DefaultScenarios();
+
+    public static List<FanCurvePoint> DefaultMidCurve() =>
+    [
+        new() { TemperatureC = 35, SpeedPercent = 0 },
+        new() { TemperatureC = 48, SpeedPercent = 18 },
+        new() { TemperatureC = 58, SpeedPercent = 32 },
+        new() { TemperatureC = 68, SpeedPercent = 48 },
+        new() { TemperatureC = 76, SpeedPercent = 64 },
+        new() { TemperatureC = 84, SpeedPercent = 80 },
+        new() { TemperatureC = 90, SpeedPercent = 92 },
+        new() { TemperatureC = 95, SpeedPercent = 100 }
+    ];
 
     public static List<FanCurvePoint> DefaultCpuCurve() =>
     [

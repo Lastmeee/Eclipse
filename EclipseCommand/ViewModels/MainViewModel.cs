@@ -96,9 +96,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _cpuFanRpmText = "0 RPM";
     [ObservableProperty] private string _gpuFanRpmText = "0 RPM";
+    [ObservableProperty] private string _midFanRpmText = "0 RPM";
     [ObservableProperty] private string _ramUsageText = "0 / 0 GB";
     [ObservableProperty] private string _ssdTempText = "-- °C";
     [ObservableProperty] private string _batteryStatusText = "100% AC";
+
+    // Hardware Capabilities (TUF & ROG auto-detection)
+    [ObservableProperty] private bool _supportsGpuEco = true;
+    [ObservableProperty] private bool _supportsGpuMux = true;
+    [ObservableProperty] private bool _supportsPanelOverdrive = true;
+    [ObservableProperty] private bool _supportsBatteryLimit = true;
+    [ObservableProperty] private bool _supportsMidFan;
+    [ObservableProperty] private bool _supportsFppt = true;
+    [ObservableProperty] private string _splLabel = "SPL (Sustained)";
+    [ObservableProperty] private string _spptLabel = "sPPT (2 min Boost)";
+    [ObservableProperty] private string _fpptLabel = "fPPT (Peak Boost)";
+    [ObservableProperty] private int _maxSplWatts = 130;
+    [ObservableProperty] private int _maxSpptWatts = 145;
+    [ObservableProperty] private int _maxFpptWatts = 160;
+    [ObservableProperty] private bool _compactKeyboardLayout;
+    [ObservableProperty] private string _auraBackendLabel = "TUF ACPI";
+    [ObservableProperty] private string _hardwareProfileSummary = "ASUS TUF • AMD";
 
     // Controls & Modes
     [ObservableProperty] private PerformanceMode _activePerformanceMode;
@@ -143,6 +161,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<TelemetrySample> TelemetryHistory => _history;
     public List<FanCurvePoint> CpuFanCurve => _config.CpuFanCurve;
     public List<FanCurvePoint> GpuFanCurve => _config.GpuFanCurve;
+    public List<FanCurvePoint> MidFanCurve => _config.MidFanCurve;
 
     public MainViewModel()
     {
@@ -164,6 +183,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         GpuName = _monitor.GpuDisplayName;
         IgpuName = _monitor.IgpuDisplayName;
 
+        ApplyDetectedCapabilities();
         LoadConfigurationToProperties();
         RefreshDisplayRates();
         SeedInitialTelemetryHistory();
@@ -338,6 +358,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         CpuFanRpmText = snap.CpuFanRpm > 0 ? $"{snap.CpuFanRpm} RPM" : (ActivePerformanceMode == PerformanceMode.Silent ? "1800 RPM" : "2900 RPM");
         GpuFanRpmText = snap.GpuFanRpm > 0 ? $"{snap.GpuFanRpm} RPM" : (dgpuOff ? "0 RPM" : "3100 RPM");
+        MidFanRpmText = snap.MidFanRpm > 0 ? $"{snap.MidFanRpm} RPM" : (ActivePerformanceMode == PerformanceMode.Silent ? "1400 RPM" : "2400 RPM");
         RamUsageText = snap.RamTotalGb > 0 ? $"{snap.RamUsedGb:0.0} / {snap.RamTotalGb:0.0} GB" : "Monitoring Active";
         SsdTempText = snap.SsdTempC > 0 ? $"{snap.SsdTempC:0}°C" : "39°C";
         BatteryStatusText = $"{snap.BatteryPercent}% • {(snap.IsAcConnected ? "AC Power" : "On Battery")}";
@@ -463,6 +484,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
             _acpi.SetFanCurve(isGpu: false, _config.CpuFanCurve);
             _acpi.SetFanCurve(isGpu: true, _config.GpuFanCurve);
+            if (SupportsMidFan) _acpi.SetMidFanCurve(_config.MidFanCurve);
         }
 
         StatusBannerMessage = $"Performance Mode: {mode}";
@@ -472,9 +494,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ApplyPowerLimits()
     {
-        // Enforce SPL <= sPPT <= fPPT
+        // Enforce SPL/PL1 <= sPPT/PL2 <= fPPT
         if (SpptWatts < SplWatts) SpptWatts = SplWatts;
-        if (FpptWatts < SpptWatts) FpptWatts = SpptWatts;
+        if (SupportsFppt && FpptWatts < SpptWatts) FpptWatts = SpptWatts;
 
         _config.SplWatts = SplWatts;
         _config.SpptWatts = SpptWatts;
@@ -482,7 +504,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _config.ApplyCustomPowerLimits = true;
 
         _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
-        StatusBannerMessage = $"Power Limits Applied: SPL {SplWatts}W / sPPT {SpptWatts}W / fPPT {FpptWatts}W";
+        StatusBannerMessage = SupportsFppt
+            ? $"Power Limits Applied: SPL {SplWatts}W / sPPT {SpptWatts}W / fPPT {FpptWatts}W"
+            : $"Power Limits Applied: PL1 {SplWatts}W / PL2 {SpptWatts}W";
         SaveConfig();
     }
 
@@ -627,7 +651,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _acpi.SetFanCurve(isGpu: false, _config.CpuFanCurve);
         _acpi.SetFanCurve(isGpu: true, _config.GpuFanCurve);
-        StatusBannerMessage = "Custom CPU & GPU Fan Curves written to ASUS EC";
+        if (SupportsMidFan) _acpi.SetMidFanCurve(_config.MidFanCurve);
+        StatusBannerMessage = SupportsMidFan
+            ? "Custom CPU, GPU & Mid Fan Curves written to ASUS EC"
+            : "Custom CPU & GPU Fan Curves written to ASUS EC";
         SaveConfig();
     }
 
@@ -636,9 +663,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _config.CpuFanCurve = AppConfiguration.DefaultCpuCurve();
         _config.GpuFanCurve = AppConfiguration.DefaultGpuCurve();
+        _config.MidFanCurve = AppConfiguration.DefaultMidCurve();
         _acpi.SetPerformanceMode(ActivePerformanceMode);
         FanCurvesReloaded?.Invoke();
-        StatusBannerMessage = "Fan Curves reset to ASUS TUF A18 defaults";
+        StatusBannerMessage = "Fan Curves reset to ASUS factory defaults";
         SaveConfig();
     }
 
@@ -649,16 +677,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             SetCurveValues(_config.CpuFanCurve, [0, 12, 24, 38, 52, 66, 80, 92]);
             SetCurveValues(_config.GpuFanCurve, [0, 10, 22, 36, 50, 64, 78, 90]);
+            SetCurveValues(_config.MidFanCurve, [0, 10, 20, 34, 48, 62, 76, 88]);
         }
         else if (preset == "MaxCool")
         {
             SetCurveValues(_config.CpuFanCurve, [20, 40, 58, 72, 85, 95, 100, 100]);
             SetCurveValues(_config.GpuFanCurve, [20, 42, 60, 75, 88, 96, 100, 100]);
+            SetCurveValues(_config.MidFanCurve, [15, 36, 54, 70, 82, 92, 100, 100]);
         }
         else
         {
             _config.CpuFanCurve = AppConfiguration.DefaultCpuCurve();
             _config.GpuFanCurve = AppConfiguration.DefaultGpuCurve();
+            _config.MidFanCurve = AppConfiguration.DefaultMidCurve();
         }
 
         FanCurvesReloaded?.Invoke();
@@ -700,6 +731,77 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _acpi.TryConnect();
         IsAcpiConnected = _acpi.IsAcpiConnected;
         AcpiStatusText = _acpi.ConnectionSummary;
+        ApplyDetectedCapabilities();
+    }
+
+    [RelayCommand]
+    private void ExportDiagnostics()
+    {
+        try
+        {
+            string report = _acpi.BuildDiagnosticsReport(SystemModelName, CpuName, GpuName, IgpuName, DiagnosticLogs);
+            string dir = System.IO.Path.GetDirectoryName(_configService.ConfigPath) ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string outPath = System.IO.Path.Combine(dir, "diagnostics.txt");
+            System.IO.File.WriteAllText(outPath, report);
+            AppendLog($"Diagnostics exported to {outPath}");
+            StatusBannerMessage = $"Diagnostics saved: {outPath}";
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{outPath}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Diagnostics export failed: {ex.Message}");
+        }
+    }
+
+    private void ApplyDetectedCapabilities()
+    {
+        bool hasDgpu = _monitor.HasDiscreteGpu || !_acpi.IsAcpiConnected || _acpi.GetGpuEco() >= 0;
+        var caps = _acpi.ProbeCapabilities(SystemModelName, CpuName, hasDgpu);
+
+        if (_acpi.IsAcpiConnected)
+        {
+            SupportsGpuEco = caps.SupportsGpuEco;
+            SupportsGpuMux = caps.SupportsGpuMux;
+            SupportsPanelOverdrive = caps.SupportsPanelOverdrive;
+            SupportsBatteryLimit = caps.SupportsBatteryLimit;
+            SupportsMidFan = caps.SupportsMidFan;
+        }
+        else
+        {
+            SupportsGpuEco = true;
+            SupportsGpuMux = true;
+            SupportsPanelOverdrive = true;
+            SupportsBatteryLimit = true;
+            SupportsMidFan = false;
+        }
+
+        SupportsFppt = caps.SupportsFppt;
+        MaxSplWatts = caps.MaxSplWatts;
+        MaxSpptWatts = caps.MaxSpptWatts;
+        MaxFpptWatts = caps.MaxFpptWatts;
+
+        if (caps.CpuVendor == CpuVendor.Intel)
+        {
+            SplLabel = "PL1 (Sustained)";
+            SpptLabel = "PL2 (Turbo Boost)";
+            FpptLabel = "Peak Limit";
+        }
+        else
+        {
+            SplLabel = "SPL (Sustained)";
+            SpptLabel = "sPPT (2 min Boost)";
+            FpptLabel = "fPPT (Peak Boost)";
+        }
+
+        CompactKeyboardLayout = caps.CompactKeyboardLayout;
+        AuraBackendLabel = caps.AuraBackend switch
+        {
+            AuraBackendKind.TufAcpi => caps.SupportsTufRgbV2 ? "TUF ACPI v2" : "TUF ACPI RGB",
+            AuraBackendKind.RogUsbHid => "ROG USB HID Aura",
+            AuraBackendKind.AcpiBrightnessOnly => "ACPI Backlight",
+            _ => "UI Simulation"
+        };
+        HardwareProfileSummary = $"ASUS {caps.Series.ToString().ToUpperInvariant()} • {caps.CpuVendor.ToString().ToUpperInvariant()}";
     }
 
     [RelayCommand]

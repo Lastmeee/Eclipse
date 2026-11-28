@@ -16,13 +16,15 @@ public sealed class HardwareMonitorService : IDisposable
     private Computer _computer;
     private bool _initialized;
     private bool _hasNvidiaGpu;
+    private bool _hasDiscreteAmdGpu;
     private bool _isEcoModeActive;
     private DateTime _nextNvidiaProbeUtc = DateTime.MinValue;
 
     public string SystemModelName { get; private set; } = "ASUS TUF Gaming A18";
     public string CpuDisplayName { get; private set; } = "AMD Ryzen Processor";
     public string GpuDisplayName { get; private set; } = "NVIDIA GeForce RTX";
-    public string IgpuDisplayName { get; private set; } = "AMD Radeon Graphics";
+    public string IgpuDisplayName { get; private set; } = "Integrated Graphics";
+    public bool HasDiscreteGpu => _hasNvidiaGpu || _hasDiscreteAmdGpu;
 
     public HardwareMonitorService(AsusAcpiService acpi)
     {
@@ -80,8 +82,9 @@ public sealed class HardwareMonitorService : IDisposable
     {
         _isEcoModeActive = ecoActive;
         _hasNvidiaGpu = false;
-        string? detectedAmdGpu = null;
-        string? detectedNvidiaGpu = null;
+        _hasDiscreteAmdGpu = false;
+        string? detectedIgpu = null;
+        string? detectedDgpu = null;
 
         try
         {
@@ -95,24 +98,47 @@ public sealed class HardwareMonitorService : IDisposable
                     CpuDisplayName = hw.Name;
                 else if (hw.HardwareType == HardwareType.GpuNvidia && !ecoActive)
                 {
-                    detectedNvidiaGpu = hw.Name;
+                    detectedDgpu = hw.Name;
                     _hasNvidiaGpu = true;
                 }
                 else if (hw.HardwareType == HardwareType.GpuAmd)
                 {
-                    detectedAmdGpu ??= hw.Name;
+                    if (IsDiscreteAmdGpu(hw) && !ecoActive)
+                    {
+                        detectedDgpu ??= hw.Name;
+                        _hasDiscreteAmdGpu = true;
+                    }
+                    else
+                    {
+                        detectedIgpu ??= hw.Name;
+                    }
+                }
+                else if (hw.HardwareType == HardwareType.GpuIntel)
+                {
+                    detectedIgpu ??= hw.Name;
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(detectedNvidiaGpu))
-                GpuDisplayName = detectedNvidiaGpu;
-            if (!string.IsNullOrWhiteSpace(detectedAmdGpu))
-                IgpuDisplayName = detectedAmdGpu;
+            if (!string.IsNullOrWhiteSpace(detectedDgpu))
+                GpuDisplayName = detectedDgpu;
+            if (!string.IsNullOrWhiteSpace(detectedIgpu))
+                IgpuDisplayName = detectedIgpu;
         }
         catch
         {
             _initialized = false;
         }
+    }
+
+    private static bool IsDiscreteAmdGpu(IHardware hw)
+    {
+        string upper = hw.Name.ToUpperInvariant();
+        if (upper.Contains("780M") || upper.Contains("680M") || upper.Contains("890M") ||
+            upper.Contains("880M") || upper.Contains("760M") || upper.Contains("660M") ||
+            upper.Contains("VEGA") || upper.Contains("RADEON(TM) GRAPHICS"))
+            return false;
+
+        return upper.Contains("RX ") || upper.Contains("RADEON RX");
     }
 
     private void CloseComputerUnsafe()
@@ -225,6 +251,20 @@ public sealed class HardwareMonitorService : IDisposable
                                 ReadDiscreteGpuSensors(hw, snap, ref anySensorRead);
                                 break;
                             case HardwareType.GpuAmd:
+                                if (IsDiscreteAmdGpu(hw) && !_isEcoModeActive)
+                                {
+                                    snap.HasDgpu = true;
+                                    snap.GpuName = hw.Name;
+                                    ReadDiscreteGpuSensors(hw, snap, ref anySensorRead);
+                                }
+                                else
+                                {
+                                    snap.HasIgpu = true;
+                                    snap.IgpuName = hw.Name;
+                                    ReadIntegratedGpuSensors(hw, snap, ref anySensorRead);
+                                }
+                                break;
+                            case HardwareType.GpuIntel:
                                 snap.HasIgpu = true;
                                 snap.IgpuName = hw.Name;
                                 ReadIntegratedGpuSensors(hw, snap, ref anySensorRead);
@@ -251,8 +291,10 @@ public sealed class HardwareMonitorService : IDisposable
         // Poll ACPI fan speeds directly from ASUS EC
         int cpuFan = _acpi.GetFanRpm(isGpu: false);
         int gpuFan = _acpi.GetFanRpm(isGpu: true);
+        int midFan = _acpi.Capabilities.SupportsMidFan ? _acpi.GetMidFanRpm() : -1;
         if (cpuFan > 0) snap.CpuFanRpm = cpuFan;
         if (gpuFan > 0) snap.GpuFanRpm = gpuFan;
+        if (midFan > 0) snap.MidFanRpm = midFan;
 
         // Battery fallback from WinForms SystemInformation
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
@@ -260,7 +302,7 @@ public sealed class HardwareMonitorService : IDisposable
         if (snap.BatteryPercent == 0 && power.BatteryLifePercent <= 1.0f)
             snap.BatteryPercent = (int)Math.Round(power.BatteryLifePercent * 100);
 
-        snap.HasLiveSensors = anySensorRead || cpuFan > 0 || gpuFan > 0;
+        snap.HasLiveSensors = anySensorRead || cpuFan > 0 || gpuFan > 0 || midFan > 0;
         return snap;
     }
 
