@@ -671,7 +671,7 @@
                                     </Border>
 
                                     <Border Style="{StaticResource EclipseCardStyle}"
-                                            Visibility="{Binding SupportsGpuEco, Converter={StaticResource BoolToVisibility}}">
+                                            Visibility="{Binding SupportsAnyGpuMode, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel>
                                             <TextBlock Text="GPU &amp; MUX MODE" Style="{StaticResource SectionLabelStyle}" />
                                             <UniformGrid Rows="1">
@@ -679,6 +679,7 @@
                                                              GroupName="GpuModeGroup"
                                                              Style="{StaticResource SegmentedRadioStyle}"
                                                              Margin="0,0,6,0"
+                                                             Visibility="{Binding SupportsGpuEco, Converter={StaticResource BoolToVisibility}}"
                                                              Command="{Binding SetGpuModeCommand}"
                                                              CommandParameter="{x:Static models:GpuMode.Eco}"
                                                              IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Eco, Mode=OneWay}" />
@@ -693,6 +694,7 @@
                                                              GroupName="GpuModeGroup"
                                                              Style="{StaticResource SegmentedRadioStyle}"
                                                              Margin="0,0,6,0"
+                                                             Visibility="{Binding SupportsGpuEco, Converter={StaticResource BoolToVisibility}}"
                                                              Command="{Binding SetGpuModeCommand}"
                                                              CommandParameter="{x:Static models:GpuMode.Optimized}"
                                                              IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Optimized, Mode=OneWay}" />

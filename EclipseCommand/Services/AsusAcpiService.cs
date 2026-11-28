@@ -214,7 +214,9 @@ public sealed class AsusAcpiService : IDisposable
             modelUpper.Contains("STRIX") || modelUpper.Contains("SCAR") ||
             modelUpper.Contains("FLOW") || modelUpper.StartsWith("GA") ||
             modelUpper.StartsWith("GU") || modelUpper.StartsWith("GX") ||
-            modelUpper.StartsWith("GZ"))
+            modelUpper.StartsWith("GZ") || modelUpper.StartsWith("G5") ||
+            modelUpper.StartsWith("G6") || modelUpper.StartsWith("G7") ||
+            modelUpper.StartsWith("G8"))
         {
             caps.Series = AsusSeries.Rog;
         }
@@ -243,14 +245,14 @@ public sealed class AsusAcpiService : IDisposable
             caps.MaxFpptWatts = 185;
         }
 
-        // Compact 13"/14"/16" gaming chassis without NumPad
+        // Compact 13"/14"/16" gaming chassis without physical NumPad (e.g. TUF A14, Zephyrus, Flow)
         caps.CompactKeyboardLayout =
             modelUpper.Contains("A14") || modelUpper.Contains("FA401") ||
             modelUpper.Contains("G14") || modelUpper.Contains("GA40") ||
-            modelUpper.Contains("M16") || modelUpper.Contains("GU60") ||
-            modelUpper.Contains("GA605") || modelUpper.Contains("FLOW") ||
-            modelUpper.Contains("X13") || modelUpper.Contains("X16") ||
-            modelUpper.Contains("Z13") || modelUpper.Contains("G16");
+            modelUpper.Contains("ZEPHYRUS") || modelUpper.Contains("M16") ||
+            modelUpper.Contains("GU60") || modelUpper.Contains("GA605") ||
+            modelUpper.Contains("FLOW") || modelUpper.Contains("X13") ||
+            modelUpper.Contains("X16") || modelUpper.Contains("Z13");
 
         HasHidAuraDevice = DetectAuraHidDevices();
         caps.SupportsRogHidAura = HasHidAuraDevice;
@@ -365,7 +367,7 @@ public sealed class AsusAcpiService : IDisposable
     public int GetGpuEco()
     {
         int val = DeviceGet(DevGpuEco);
-        return val < 0 ? -1 : (val & 0x1);
+        return (val < 0 || (val & 0x10000) == 0) ? -1 : (val & 0x1);
     }
 
     public bool SetGpuMux(bool standardMode)
@@ -377,7 +379,7 @@ public sealed class AsusAcpiService : IDisposable
     public int GetGpuMux()
     {
         int val = DeviceGet(DevGpuMux);
-        return val < 0 ? -1 : (val & 0x1);
+        return (val < 0 || (val & 0x10000) == 0) ? -1 : (val & 0x1);
     }
 
     public bool SetPanelOverdrive(bool enabled)

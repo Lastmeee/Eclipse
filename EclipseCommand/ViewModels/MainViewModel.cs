@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // Hardware Capabilities (TUF & ROG auto-detection)
     [ObservableProperty] private bool _supportsGpuEco = true;
     [ObservableProperty] private bool _supportsGpuMux = true;
+    [ObservableProperty] private bool _supportsAnyGpuMode = true;
     [ObservableProperty] private bool _supportsPanelOverdrive = true;
     [ObservableProperty] private bool _supportsBatteryLimit = true;
     [ObservableProperty] private bool _supportsMidFan;
@@ -263,7 +264,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_acpi.IsAcpiConnected)
         {
-            _acpi.SetBatteryLimit(BatteryChargeLimit);
+            if (SupportsBatteryLimit)
+                _acpi.SetBatteryLimit(BatteryChargeLimit);
             _acpi.SetPerformanceMode(ActivePerformanceMode);
             if (_config.ApplyCustomPowerLimits)
                 _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
@@ -329,7 +331,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         bool dgpuOff = ActiveGpuMode == GpuMode.Eco
-            || (snap.HasLiveSensors && !snap.HasDgpu && (_acpi.IsAcpiConnected && _acpi.GetGpuEco() == 1));
+            || (snap.HasLiveSensors && !snap.HasDgpu && (!SupportsGpuEco || (_acpi.IsAcpiConnected && _acpi.GetGpuEco() == 1)));
         bool igpuOff = snap.HasLiveSensors && !snap.HasIgpu;
 
         IsDiscreteGpuActive = !dgpuOff;
@@ -775,10 +777,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SupportsMidFan = false;
         }
 
+        SupportsAnyGpuMode = SupportsGpuEco || SupportsGpuMux;
         SupportsFppt = caps.SupportsFppt;
         MaxSplWatts = caps.MaxSplWatts;
         MaxSpptWatts = caps.MaxSpptWatts;
         MaxFpptWatts = caps.MaxFpptWatts;
+
+        SplWatts = Math.Clamp(SplWatts, 15, MaxSplWatts);
+        SpptWatts = Math.Clamp(SpptWatts, 15, MaxSpptWatts);
+        FpptWatts = Math.Clamp(FpptWatts, 15, MaxFpptWatts);
 
         if (caps.CpuVendor == CpuVendor.Intel)
         {

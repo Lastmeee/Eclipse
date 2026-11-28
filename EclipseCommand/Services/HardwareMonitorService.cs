@@ -18,6 +18,7 @@ public sealed class HardwareMonitorService : IDisposable
     private bool _hasNvidiaGpu;
     private bool _hasDiscreteAmdGpu;
     private bool _isEcoModeActive;
+    private int _wakeProbeAttempts;
     private DateTime _nextNvidiaProbeUtc = DateTime.MinValue;
 
     public string SystemModelName { get; private set; } = "ASUS TUF Gaming A18";
@@ -72,6 +73,7 @@ public sealed class HardwareMonitorService : IDisposable
         lock (_hwSync)
         {
             _isEcoModeActive = ecoActive;
+            _wakeProbeAttempts = 0;
             _nextNvidiaProbeUtc = ecoActive ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2);
             CloseComputerUnsafe();
             OpenComputerUnsafe(ecoActive);
@@ -130,9 +132,11 @@ public sealed class HardwareMonitorService : IDisposable
         }
     }
 
-    private static bool IsDiscreteAmdGpu(IHardware hw)
+    private static bool IsDiscreteAmdGpu(IHardware hw) => IsDiscreteAmdGpuName(hw.Name);
+
+    internal static bool IsDiscreteAmdGpuName(string name)
     {
-        string upper = hw.Name.ToUpperInvariant();
+        string upper = (name ?? string.Empty).ToUpperInvariant();
         if (upper.Contains("780M") || upper.Contains("680M") || upper.Contains("890M") ||
             upper.Contains("880M") || upper.Contains("760M") || upper.Contains("660M") ||
             upper.Contains("VEGA") || upper.Contains("RADEON(TM) GRAPHICS"))
@@ -202,7 +206,7 @@ public sealed class HardwareMonitorService : IDisposable
 
         lock (_hwSync)
         {
-            if (_acpi.IsAcpiConnected)
+            if (_acpi.IsAcpiConnected && _acpi.Capabilities.SupportsGpuEco)
             {
                 int eco = _acpi.GetGpuEco();
                 if (eco == 1)
@@ -216,8 +220,9 @@ public sealed class HardwareMonitorService : IDisposable
                 else if (eco == 0)
                 {
                     _isEcoModeActive = false;
-                    if (!_hasNvidiaGpu && DateTime.UtcNow >= _nextNvidiaProbeUtc)
+                    if (!HasDiscreteGpu && _wakeProbeAttempts < 4 && DateTime.UtcNow >= _nextNvidiaProbeUtc)
                     {
+                        _wakeProbeAttempts++;
                         _nextNvidiaProbeUtc = DateTime.UtcNow.AddSeconds(3);
                         CloseComputerUnsafe();
                         OpenComputerUnsafe(ecoActive: false);

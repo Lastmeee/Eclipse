@@ -170,39 +170,41 @@
                     </UniformGrid>
 
                     <!-- GPU Mode Quick Switch -->
-                    <TextBlock Text="GPU MODE"
-                               Foreground="#8E98AB"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Margin="0,0,0,6" />
-                    <UniformGrid Columns="3" Margin="0,0,0,12">
-                        <RadioButton Content="Eco"
-                                     GroupName="TrayGpu"
-                                     Style="{StaticResource SegmentedRadioStyle}"
-                                     Padding="6,6"
-                                     FontSize="11.5"
-                                     Margin="0,0,6,0"
-                                     Command="{Binding SetGpuModeCommand}"
-                                     CommandParameter="{x:Static models:GpuMode.Eco}"
-                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Eco, Mode=OneWay}" />
-                        <RadioButton Content="Standard"
-                                     GroupName="TrayGpu"
-                                     Style="{StaticResource SegmentedRadioStyle}"
-                                     Padding="6,6"
-                                     FontSize="11.5"
-                                     Margin="0,0,6,0"
-                                     Command="{Binding SetGpuModeCommand}"
-                                     CommandParameter="{x:Static models:GpuMode.Standard}"
-                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Standard, Mode=OneWay}" />
-                        <RadioButton Content="Optimized"
-                                     GroupName="TrayGpu"
-                                     Style="{StaticResource SegmentedRadioStyle}"
-                                     Padding="6,6"
-                                     FontSize="11.5"
-                                     Command="{Binding SetGpuModeCommand}"
-                                     CommandParameter="{x:Static models:GpuMode.Optimized}"
-                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Optimized, Mode=OneWay}" />
-                    </UniformGrid>
+                    <StackPanel Visibility="{Binding SupportsGpuEco, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="GPU MODE"
+                                   Foreground="#8E98AB"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <RadioButton Content="Eco"
+                                         GroupName="TrayGpu"
+                                         Style="{StaticResource SegmentedRadioStyle}"
+                                         Padding="6,6"
+                                         FontSize="11.5"
+                                         Margin="0,0,6,0"
+                                         Command="{Binding SetGpuModeCommand}"
+                                         CommandParameter="{x:Static models:GpuMode.Eco}"
+                                         IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Eco, Mode=OneWay}" />
+                            <RadioButton Content="Standard"
+                                         GroupName="TrayGpu"
+                                         Style="{StaticResource SegmentedRadioStyle}"
+                                         Padding="6,6"
+                                         FontSize="11.5"
+                                         Margin="0,0,6,0"
+                                         Command="{Binding SetGpuModeCommand}"
+                                         CommandParameter="{x:Static models:GpuMode.Standard}"
+                                         IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Standard, Mode=OneWay}" />
+                            <RadioButton Content="Optimized"
+                                         GroupName="TrayGpu"
+                                         Style="{StaticResource SegmentedRadioStyle}"
+                                         Padding="6,6"
+                                         FontSize="11.5"
+                                         Command="{Binding SetGpuModeCommand}"
+                                         CommandParameter="{x:Static models:GpuMode.Optimized}"
+                                         IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Optimized, Mode=OneWay}" />
+                        </UniformGrid>
+                    </StackPanel>
 
                     <Border Height="1" Background="#222838" Margin="0,0,0,10" />
 
