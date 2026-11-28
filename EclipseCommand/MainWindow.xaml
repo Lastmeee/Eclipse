@@ -13,6 +13,8 @@
         Background="Transparent"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Foreground="{StaticResource LunarWhiteBrush}"
         FontFamily="Segoe UI">
 

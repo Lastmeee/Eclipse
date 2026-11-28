@@ -10,6 +10,8 @@
         Topmost="True"
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Foreground="{StaticResource LunarWhiteBrush}"
         FontFamily="Segoe UI">
 
