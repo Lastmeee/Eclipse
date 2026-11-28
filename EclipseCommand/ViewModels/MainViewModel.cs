@@ -164,17 +164,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public List<FanCurvePoint> GpuFanCurve => _config.GpuFanCurve;
     public List<FanCurvePoint> MidFanCurve => _config.MidFanCurve;
 
+    internal bool OpenExplorerOnDiagnosticsExport { get; set; } = true;
+
     public MainViewModel()
+        : this(acpi: null, monitor: null, display: null, configService: null, startTimers: true)
     {
-        _configService = new PowerAndConfigService();
+    }
+
+    internal MainViewModel(
+        AsusAcpiService? acpi,
+        HardwareMonitorService? monitor,
+        DisplayService? display = null,
+        PowerAndConfigService? configService = null,
+        bool startTimers = true)
+    {
+        _configService = configService ?? new PowerAndConfigService();
         _config = _configService.Load();
 
-        _acpi = new AsusAcpiService();
+        _acpi = acpi ?? new AsusAcpiService();
         _acpi.LogMessage += AppendLog;
         _acpi.ArmouryKeyPressed += () => ArmouryKeyTriggered?.Invoke();
 
-        _monitor = new HardwareMonitorService(_acpi);
-        _display = new DisplayService();
+        _monitor = monitor ?? new HardwareMonitorService(_acpi);
+        _display = display ?? new DisplayService();
 
         IsAdmin = PowerAndConfigService.IsAdministrator();
         IsAcpiConnected = _acpi.IsAcpiConnected;
@@ -191,15 +203,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _telemetryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
         _telemetryTimer.Tick += (_, _) => PollTelemetry();
-        _telemetryTimer.Start();
 
         _scenarioTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _scenarioTimer.Tick += (_, _) => EvaluateScenarios();
-        _scenarioTimer.Start();
+
+        if (startTimers)
+        {
+            _telemetryTimer.Start();
+            _scenarioTimer.Start();
+        }
 
         PollTelemetry();
         SyncAllOnStartup();
     }
+
+    internal void RunPollTelemetryNow() => PollTelemetry();
+    internal void RunEvaluateScenariosNow() => EvaluateScenarios();
 
     private void LoadConfigurationToProperties()
     {
@@ -210,9 +229,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _activeGpuMode = _config.ActiveGpuMode;
         _activeThemePreset = _config.ActiveThemePreset;
 
-        _splWatts = _config.SplWatts;
-        _spptWatts = _config.SpptWatts;
-        _fpptWatts = _config.FpptWatts;
+        _splWatts = Math.Clamp(_config.SplWatts, 15, MaxSplWatts);
+        _spptWatts = Math.Clamp(_config.SpptWatts, 15, MaxSpptWatts);
+        _fpptWatts = Math.Clamp(_config.FpptWatts, 15, MaxFpptWatts);
 
         _batteryChargeLimit = _config.BatteryChargeLimit;
         _panelOverdrive = _config.PanelOverdrive;
@@ -521,22 +540,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         switch (mode)
         {
             case GpuMode.Eco:
-                ApplyGpuEcoSafe(ecoEnabled: true);
-                StatusBannerMessage = "GPU Mode: Eco (iGPU Only — dGPU Off)";
+                if (SupportsGpuEco)
+                {
+                    ApplyGpuEcoSafe(ecoEnabled: true);
+                    StatusBannerMessage = "GPU Mode: Eco (iGPU Only — dGPU Off)";
+                }
                 break;
             case GpuMode.Standard:
-                ApplyGpuEcoSafe(ecoEnabled: false);
-                _acpi.SetGpuMux(standardMode: true);
+                if (SupportsGpuEco) ApplyGpuEcoSafe(ecoEnabled: false);
+                if (SupportsGpuMux) _acpi.SetGpuMux(standardMode: true);
                 StatusBannerMessage = "GPU Mode: Standard (MSHybrid / Advanced Optimus)";
                 break;
             case GpuMode.Optimized:
-                bool onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Online;
-                ApplyGpuEcoSafe(ecoEnabled: onBattery);
-                StatusBannerMessage = onBattery ? "GPU Mode: Optimized (Eco on Battery)" : "GPU Mode: Optimized (Standard on AC)";
+                if (SupportsGpuEco)
+                {
+                    bool onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Online;
+                    ApplyGpuEcoSafe(ecoEnabled: onBattery);
+                    StatusBannerMessage = onBattery ? "GPU Mode: Optimized (Eco on Battery)" : "GPU Mode: Optimized (Standard on AC)";
+                }
                 break;
             case GpuMode.Ultimate:
-                ApplyGpuEcoSafe(ecoEnabled: false);
-                _acpi.SetGpuMux(standardMode: false);
+                if (SupportsGpuEco) ApplyGpuEcoSafe(ecoEnabled: false);
+                if (SupportsGpuMux) _acpi.SetGpuMux(standardMode: false);
                 StatusBannerMessage = "GPU Mode: Ultimate MUX (Direct dGPU — Reboot may be required)";
                 break;
         }
@@ -747,7 +772,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             System.IO.File.WriteAllText(outPath, report);
             AppendLog($"Diagnostics exported to {outPath}");
             StatusBannerMessage = $"Diagnostics saved: {outPath}";
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{outPath}\"") { UseShellExecute = true });
+            if (OpenExplorerOnDiagnosticsExport)
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{outPath}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
         {

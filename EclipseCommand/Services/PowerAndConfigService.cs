@@ -37,6 +37,14 @@ public sealed class PowerAndConfigService
         ConfigPath = Path.Combine(dir, "config.json");
     }
 
+    internal PowerAndConfigService(string customConfigPath)
+    {
+        string? dir = Path.GetDirectoryName(customConfigPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+        ConfigPath = customConfigPath;
+    }
+
     public AppConfiguration Load()
     {
         try

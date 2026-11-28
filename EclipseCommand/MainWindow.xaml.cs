@@ -27,11 +27,15 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(bool startMinimized)
+    public MainWindow(bool startMinimized) : this(new MainViewModel(), startMinimized)
+    {
+    }
+
+    internal MainWindow(MainViewModel viewModel, bool startMinimized = false)
     {
         InitializeComponent();
 
-        _viewModel = new MainViewModel();
+        _viewModel = viewModel;
         DataContext = _viewModel;
 
         _viewModel.TelemetryHistoryUpdated += OnTelemetryHistoryUpdated;

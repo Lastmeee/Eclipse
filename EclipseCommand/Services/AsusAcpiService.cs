@@ -8,6 +8,16 @@ using Microsoft.Win32.SafeHandles;
 
 namespace EclipseCommand.Services;
 
+internal interface IAcpiTransport : IDisposable
+{
+    bool IsConnected { get; }
+    bool HasHidAura { get; }
+    string ConnectionSummary { get; }
+    int DeviceGet(uint deviceId);
+    int DeviceSet(uint deviceId, byte[] args);
+    void SendHidAura(byte mode, Color color, AuraSpeed speed, int brightness, bool boot, bool awake, bool sleep);
+}
+
 /// <summary>
 /// Direct ASUS ATKACPI (\\.\ATKACPI) and USB HID Aura hardware interface
 /// tailored for ASUS TUF Gaming A18 (FA808) and compatible ASUS laptops.
@@ -46,12 +56,13 @@ public sealed class AsusAcpiService : IDisposable
     private const int AsusUsbVendorId = 0x0B05;
 
     private readonly object _sync = new();
+    private readonly IAcpiTransport? _transport;
     private SafeFileHandle? _acpiHandle;
     private ManagementEventWatcher? _wmiEventWatcher;
     private CancellationTokenSource? _hotkeyCts;
     private long _lastArmouryKeyTick;
 
-    public bool IsAcpiConnected => _acpiHandle is { IsInvalid: false, IsClosed: false };
+    public bool IsAcpiConnected => _transport?.IsConnected ?? (_acpiHandle is { IsInvalid: false, IsClosed: false });
     public bool HasHidAuraDevice { get; private set; }
     public string ConnectionSummary { get; private set; } = "Initializing...";
     public AsusHardwareCapabilities Capabilities { get; private set; } = new();
@@ -65,10 +76,23 @@ public sealed class AsusAcpiService : IDisposable
         StartHotkeyListeners();
     }
 
+    internal AsusAcpiService(IAcpiTransport transport)
+    {
+        _transport = transport;
+        TryConnect();
+    }
+
     public void TryConnect()
     {
         lock (_sync)
         {
+            if (_transport is not null)
+            {
+                HasHidAuraDevice = _transport.HasHidAura;
+                ConnectionSummary = _transport.ConnectionSummary;
+                return;
+            }
+
             try
             {
                 _acpiHandle?.Dispose();
@@ -81,7 +105,7 @@ public sealed class AsusAcpiService : IDisposable
                     0,
                     IntPtr.Zero);
 
-                HasHidAuraDevice = DetectAuraHidDevices();
+                HasHidAuraDevice = _transport?.HasHidAura ?? DetectAuraHidDevices();
 
                 if (IsAcpiConnected)
                 {
@@ -108,6 +132,7 @@ public sealed class AsusAcpiService : IDisposable
     public int DeviceGet(uint deviceId)
     {
         if (!IsAcpiConnected) return -1;
+        if (_transport is not null) return _transport.DeviceGet(deviceId);
 
         try
         {
@@ -149,8 +174,9 @@ public sealed class AsusAcpiService : IDisposable
 
         try
         {
-            byte[] output = CallMethod(MethodDevs, args);
-            int res = BitConverter.ToInt32(output, 0);
+            int res = _transport is not null
+                ? _transport.DeviceSet(deviceId, args)
+                : BitConverter.ToInt32(CallMethod(MethodDevs, args), 0);
             Log($"DEVS 0x{deviceId:X8} [{label}] -> {res}");
             return res;
         }
@@ -254,7 +280,7 @@ public sealed class AsusAcpiService : IDisposable
             modelUpper.Contains("FLOW") || modelUpper.Contains("X13") ||
             modelUpper.Contains("X16") || modelUpper.Contains("Z13");
 
-        HasHidAuraDevice = DetectAuraHidDevices();
+        HasHidAuraDevice = _transport?.HasHidAura ?? DetectAuraHidDevices();
         caps.SupportsRogHidAura = HasHidAuraDevice;
 
         if (IsAcpiConnected)
@@ -484,6 +510,11 @@ public sealed class AsusAcpiService : IDisposable
 
     private void TryApplyUsbHidAura(byte mode, Color color, AuraSpeed speed, int brightness, bool boot, bool awake, bool sleep)
     {
+        if (_transport is not null)
+        {
+            _transport.SendHidAura(mode, color, speed, brightness, boot, awake, sleep);
+            return;
+        }
         try
         {
             var devices = DeviceList.Local.GetHidDevices(AsusUsbVendorId)
@@ -702,6 +733,8 @@ public sealed class AsusAcpiService : IDisposable
         return false;
     }
 
+    internal void SimulateArmouryKeyPress(string source = "Simulated Test") => NotifyArmouryKeyPressed(source);
+
     private void NotifyArmouryKeyPressed(string source)
     {
         long now = Environment.TickCount64;
@@ -741,6 +774,8 @@ public sealed class AsusAcpiService : IDisposable
             _acpiHandle?.Dispose();
             _acpiHandle = null;
         }
+
+        _transport?.Dispose();
     }
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]

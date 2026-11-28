@@ -12,6 +12,7 @@ namespace EclipseCommand.Services;
 public sealed class HardwareMonitorService : IDisposable
 {
     private readonly AsusAcpiService _acpi;
+    private readonly Func<HardwareSnapshot>? _customSampler;
     private readonly object _hwSync = new();
     private Computer _computer;
     private bool _initialized;
@@ -25,13 +26,33 @@ public sealed class HardwareMonitorService : IDisposable
     public string CpuDisplayName { get; private set; } = "AMD Ryzen Processor";
     public string GpuDisplayName { get; private set; } = "NVIDIA GeForce RTX";
     public string IgpuDisplayName { get; private set; } = "Integrated Graphics";
-    public bool HasDiscreteGpu => _hasNvidiaGpu || _hasDiscreteAmdGpu;
+    public bool HasDiscreteGpu => _customSampler is not null ? _customHasDgpu : (_hasNvidiaGpu || _hasDiscreteAmdGpu);
+    private readonly bool _customHasDgpu;
 
     public HardwareMonitorService(AsusAcpiService acpi)
     {
         _acpi = acpi;
         _computer = CreateComputer();
         Initialize();
+    }
+
+    internal HardwareMonitorService(
+        AsusAcpiService acpi,
+        Func<HardwareSnapshot> customSampler,
+        string systemModelName,
+        string cpuName,
+        string gpuName,
+        string igpuName,
+        bool hasDiscreteGpu)
+    {
+        _acpi = acpi;
+        _customSampler = customSampler;
+        _computer = new Computer();
+        SystemModelName = systemModelName;
+        CpuDisplayName = cpuName;
+        GpuDisplayName = gpuName;
+        IgpuDisplayName = igpuName;
+        _customHasDgpu = hasDiscreteGpu;
     }
 
     private static Computer CreateComputer() => new()
@@ -195,6 +216,9 @@ public sealed class HardwareMonitorService : IDisposable
 
     public HardwareSnapshot Sample()
     {
+        if (_customSampler is not null)
+            return _customSampler();
+
         var snap = new HardwareSnapshot
         {
             CpuName = CpuDisplayName,

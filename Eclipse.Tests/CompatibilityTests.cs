@@ -148,69 +148,49 @@ public sealed class CompatibilityTests
     [Fact]
     public void LiveHostHardware_And_WpfUiControls_WorkAcrossAllTabsAndLayouts()
     {
-        Exception? threadEx = null;
-        var thread = new Thread(() =>
+        WpfTestHost.Run(() =>
         {
+            string configPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "EclipseCommand",
+                "config.json");
+            string backupPath = configPath + ".bak_xunit";
+            bool hadCfg = File.Exists(configPath);
+            if (hadCfg) File.Copy(configPath, backupPath, overwrite: true);
+
             try
             {
-                string configPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "EclipseCommand",
-                    "config.json");
-                string backupPath = configPath + ".bak_xunit";
-                bool hadCfg = File.Exists(configPath);
-                if (hadCfg) File.Copy(configPath, backupPath, overwrite: true);
+                using var vm = new MainViewModel();
+                Assert.NotEmpty(vm.AvailableRefreshRates);
+                Assert.NotEmpty(vm.CpuName);
+                Assert.NotEmpty(vm.HardwareProfileSummary);
 
-                try
-                {
-                    if (Application.Current is null)
-                    {
-                        var app = new App();
-                        app.InitializeComponent();
-                        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                    }
+                // Verify Keyboard Control Full vs Compact layouts
+                var kb = new TufKeyboardControl();
+                var keysCanvas = (Canvas)kb.FindName("KeysCanvas");
+                Assert.Equal(100, keysCanvas.Children.Count);
+                kb.IsCompactLayout = true;
+                Assert.Equal(77, keysCanvas.Children.Count);
+                kb.IsCompactLayout = false;
+                Assert.Equal(100, keysCanvas.Children.Count);
 
-                    using var vm = new MainViewModel();
-                    Assert.NotEmpty(vm.AvailableRefreshRates);
-                    Assert.NotEmpty(vm.CpuName);
-                    Assert.NotEmpty(vm.HardwareProfileSummary);
+                // Verify TelemetryRing normal & compact mode
+                var ring = new TelemetryRing { IsCompact = true, Title = "dGPU", PrimaryValue = "45°C", SecondaryValue = "20W", Progress = 0.5 };
+                Assert.True(ring.IsCompact);
 
-                    // Verify Keyboard Control Full vs Compact layouts
-                    var kb = new TufKeyboardControl();
-                    var keysCanvas = (Canvas)kb.FindName("KeysCanvas");
-                    Assert.Equal(100, keysCanvas.Children.Count);
-                    kb.IsCompactLayout = true;
-                    Assert.Equal(77, keysCanvas.Children.Count);
-                    kb.IsCompactLayout = false;
-                    Assert.Equal(100, keysCanvas.Children.Count);
-
-                    // Verify TelemetryRing normal & compact mode
-                    var ring = new TelemetryRing { IsCompact = true, Title = "dGPU", PrimaryValue = "45°C", SecondaryValue = "20W", Progress = 0.5 };
-                    Assert.True(ring.IsCompact);
-
-                    // Verify MainWindow + TrayMenuWindow instantiation and cleanup
-                    var win = new MainWindow();
-                    Assert.NotNull(win.Icon);
-                    win.Show();
-                    win.Hide();
-                    typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);
-                }
-                finally
-                {
-                    if (hadCfg) File.Move(backupPath, configPath, overwrite: true);
-                    else if (File.Exists(configPath)) File.Delete(configPath);
-                }
+                // Verify MainWindow + TrayMenuWindow instantiation and cleanup
+                var win = new MainWindow();
+                Assert.NotNull(win.Icon);
+                win.Show();
+                win.Hide();
+                typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);
+                WpfTestHost.Pump(80);
             }
-            catch (Exception ex)
+            finally
             {
-                threadEx = ex;
+                if (hadCfg) File.Move(backupPath, configPath, overwrite: true);
+                else if (File.Exists(configPath)) File.Delete(configPath);
             }
         });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        Assert.Null(threadEx);
     }
 }

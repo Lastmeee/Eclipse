@@ -1,0 +1,542 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using EclipseCommand;
+using EclipseCommand.Controls;
+using EclipseCommand.Models;
+using EclipseCommand.Services;
+using EclipseCommand.ViewModels;
+using Xunit;
+using Path = System.IO.Path;
+
+namespace Eclipse.Tests;
+
+public sealed class EmulationAndUiTests
+{
+    private static string NewTempConfigPath() =>
+        Path.Combine(Path.GetTempPath(), "EclipseTests", Guid.NewGuid().ToString("N"), "config.json");
+
+    private static void CleanupTempConfig(string configPath)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(configPath);
+            if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch { }
+    }
+
+    [Fact]
+    public void Emulation_TufF16Intel_UsesPl1Pl2_SkipsFppt_AndRoutesAuraToTufKb2()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                var transport = new MockAcpiTransport();
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuEco] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuMux] = 0x00010001;
+                transport.DstsRegisters[AsusAcpiService.DevPanelOverdrive] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevBatteryLimit] = 0x00010050;
+                // Only TUF_KB2 (0x0010005A) present, no 0x00100056
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard2] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardState] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardBrightness] = 0x00050003;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuName = "13th Gen Intel(R) Core(TM) i7-13650HX",
+                        GpuName = "NVIDIA GeForce RTX 4060 Laptop GPU",
+                        IgpuName = "Intel(R) UHD Graphics",
+                        HasDgpu = true,
+                        HasIgpu = true,
+                        CpuTempC = 64,
+                        CpuWatts = 55,
+                        CpuClockGhz = 4.2,
+                        CpuLoadPercent = 35,
+                        GpuTempC = 51,
+                        GpuWatts = 40,
+                        GpuClockMhz = 1800,
+                        GpuLoadPercent = 45,
+                        IgpuTempC = 43,
+                        IgpuWatts = 8,
+                        IgpuClockMhz = 900,
+                        IgpuLoadPercent = 12,
+                        CpuFanRpm = 2600,
+                        GpuFanRpm = 2400,
+                        RamUsedGb = 14.2,
+                        RamTotalGb = 32.0,
+                        SsdTempC = 38,
+                        BatteryPercent = 80,
+                        IsAcConnected = true
+                    },
+                    "ASUS TUF Gaming F16 FX607JV",
+                    "13th Gen Intel(R) Core(TM) i7-13650HX",
+                    "NVIDIA GeForce RTX 4060 Laptop GPU",
+                    "Intel(R) UHD Graphics",
+                    hasDiscreteGpu: true);
+
+                var display = new DisplayService(() => [60, 165], () => 165, _ => true);
+                using var vm = new MainViewModel(acpi, monitor, display, new PowerAndConfigService(cfgPath), startTimers: false);
+
+                Assert.Equal("ASUS TUF • INTEL", vm.HardwareProfileSummary);
+                Assert.Equal("TUF ACPI v2", vm.AuraBackendLabel);
+                Assert.False(vm.SupportsFppt);
+                Assert.False(vm.SupportsMidFan);
+                Assert.False(vm.CompactKeyboardLayout);
+                Assert.Equal("PL1 (Sustained)", vm.SplLabel);
+                Assert.Equal("PL2 (Turbo Boost)", vm.SpptLabel);
+                Assert.Equal(175, vm.MaxSplWatts);
+                Assert.Equal(200, vm.MaxSpptWatts);
+
+                // Verify Power Limits clamp PL2 >= PL1 and never invoke AMD fPPT (0x001200C1)
+                transport.DevsCalls.Clear();
+                vm.SplWatts = 140;
+                vm.SpptWatts = 110;
+                vm.ApplyPowerLimitsCommand.Execute(null);
+
+                Assert.Equal(140, vm.SpptWatts);
+                Assert.Equal(140, transport.GetLastDevsInt(AsusAcpiService.DevPptSpl));
+                Assert.Equal(140, transport.GetLastDevsInt(AsusAcpiService.DevPptSppt));
+                Assert.DoesNotContain(transport.DevsCalls, c => c.DeviceId == AsusAcpiService.DevPptFppt);
+
+                // Verify Aura skips 0x00100056 and sends 0xB3 + 0xB4 to 0x0010005A (TUF_KB2)
+                transport.DevsCalls.Clear();
+                vm.ApplyAuraCommand.Execute(null);
+                Assert.DoesNotContain(transport.DevsCalls, c => c.DeviceId == AsusAcpiService.DevTufKeyboard);
+                var kb2Calls = transport.DevsCalls.Where(c => c.DeviceId == AsusAcpiService.DevTufKeyboard2).ToList();
+                Assert.Equal(2, kb2Calls.Count);
+                Assert.Equal(0xB3, kb2Calls[0].Args[4]);
+                Assert.Equal(0xB4, kb2Calls[1].Args[4]);
+
+                // Verify real MainWindow reflects Intel PL1/PL2 UI without fPPT or MidFan
+                var win = new MainWindow(vm);
+                win.Show();
+                WpfTestHost.Pump(150);
+
+                var midEditor = (FanCurveEditor)win.FindName("MidFanEditor");
+                var midCard = FindAncestor<Border>(midEditor);
+                Assert.Equal(Visibility.Collapsed, midCard?.Visibility);
+
+                ExitMainWindow(win);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    [Fact]
+    public void Emulation_RogStrixScar18_Supports3Fans_AndRogUsbHidAura()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                var transport = new MockAcpiTransport { HasHidAura = true };
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010001;
+                transport.DstsRegisters[AsusAcpiService.DevGpuEco] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuMux] = 0x00010001;
+                transport.DstsRegisters[AsusAcpiService.DevPanelOverdrive] = 0x00010001;
+                transport.DstsRegisters[AsusAcpiService.DevBatteryLimit] = 0x00010050;
+                transport.DstsRegisters[AsusAcpiService.DevCpuFanSpeed] = 0x00010020; // 3200 RPM
+                transport.DstsRegisters[AsusAcpiService.DevGpuFanSpeed] = 0x0001001E; // 3000 RPM
+                transport.DstsRegisters[AsusAcpiService.DevMidFanSpeed] = 0x00010018; // 2400 RPM
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardBrightness] = 0x00050003;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuName = "Intel(R) Core(TM) i9-14900HX",
+                        GpuName = "NVIDIA GeForce RTX 4090 Laptop GPU",
+                        IgpuName = "Intel(R) UHD Graphics",
+                        HasDgpu = true,
+                        HasIgpu = true,
+                        CpuFanRpm = 3200,
+                        GpuFanRpm = 3000,
+                        MidFanRpm = 2400,
+                        CpuTempC = 72,
+                        GpuTempC = 64,
+                        IgpuTempC = 45
+                    },
+                    "ROG Strix SCAR 18 G834JYR",
+                    "Intel(R) Core(TM) i9-14900HX",
+                    "NVIDIA GeForce RTX 4090 Laptop GPU",
+                    "Intel(R) UHD Graphics",
+                    hasDiscreteGpu: true);
+
+                var display = new DisplayService(() => [60, 240], () => 240, _ => true);
+                using var vm = new MainViewModel(acpi, monitor, display, new PowerAndConfigService(cfgPath), startTimers: false);
+
+                Assert.Equal("ASUS ROG • INTEL", vm.HardwareProfileSummary);
+                Assert.Equal("ROG USB HID Aura", vm.AuraBackendLabel);
+                Assert.True(vm.SupportsMidFan);
+                Assert.False(vm.CompactKeyboardLayout);
+                Assert.Equal("2400 RPM", vm.MidFanRpmText);
+                Assert.NotEmpty(transport.HidAuraCalls);
+
+                // Apply MaxCool fan preset -> must write all 3 curves (CPU, GPU, Mid)
+                transport.DevsCalls.Clear();
+                vm.ApplyFanPresetCommand.Execute("MaxCool");
+                Assert.NotNull(transport.GetLastDevsPayload(AsusAcpiService.DevCpuFanCurve));
+                Assert.NotNull(transport.GetLastDevsPayload(AsusAcpiService.DevGpuFanCurve));
+                byte[]? midPayload = transport.GetLastDevsPayload(AsusAcpiService.DevMidFanCurve);
+                Assert.NotNull(midPayload);
+                Assert.Equal(16, midPayload!.Length);
+                Assert.Equal(100, midPayload[15]); // Max speed 100%
+
+                // Verify MainWindow shows MidFanEditor when on Performance tab
+                var win = new MainWindow(vm);
+                win.Show();
+                vm.NavigateCommand.Execute("Performance");
+                WpfTestHost.Pump(150);
+
+                var midEditor = (FanCurveEditor)win.FindName("MidFanEditor");
+                var midCard = FindAncestor<Border>(midEditor);
+                Assert.Equal(Visibility.Visible, midCard?.Visibility);
+
+                ExitMainWindow(win);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    [Fact]
+    public void Emulation_TufA14_SaveBitRejectionFallback_And_CompactKeyboardLayout()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                var transport = new MockAcpiTransport { RejectTufKbStateSaveBit = true };
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuEco] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardState] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardBrightness] = 0x00050003;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuName = "AMD Ryzen AI 9 HX 370 w/ Radeon 890M",
+                        GpuName = "NVIDIA GeForce RTX 4060 Laptop GPU",
+                        IgpuName = "AMD Radeon 890M Graphics",
+                        HasDgpu = true,
+                        HasIgpu = true,
+                        CpuTempC = 58,
+                        GpuTempC = 48,
+                        IgpuTempC = 44
+                    },
+                    "ASUS TUF Gaming A14 FA401WV",
+                    "AMD Ryzen AI 9 HX 370 w/ Radeon 890M",
+                    "NVIDIA GeForce RTX 4060 Laptop GPU",
+                    "AMD Radeon 890M Graphics",
+                    hasDiscreteGpu: true);
+
+                using var vm = new MainViewModel(acpi, monitor, new DisplayService(() => [60, 165], () => 165, _ => true), new PowerAndConfigService(cfgPath), startTimers: false);
+
+                Assert.True(vm.CompactKeyboardLayout);
+
+                // Verify save-bit rejection fallback on 0x00100057: first 0x0F01BD (fails), then 0x0F00BD (succeeds!)
+                var kbStateCalls = transport.DevsCalls
+                    .Where(c => c.DeviceId == AsusAcpiService.DevTufKeyboardState)
+                    .Select(c => BitConverter.ToInt32(c.Args, 4))
+                    .ToList();
+                Assert.Contains(0x0F01BD, kbStateCalls);
+                Assert.Contains(0x0F00BD, kbStateCalls);
+
+                var win = new MainWindow(vm);
+                win.Show();
+                vm.NavigateCommand.Execute("Aura");
+                WpfTestHost.Pump(150);
+
+                var kb = (TufKeyboardControl)win.FindName("KeyboardPreview");
+                var keysCanvas = (Canvas)kb.FindName("KeysCanvas");
+                Assert.True(kb.IsCompactLayout);
+                Assert.Equal(77, keysCanvas.Children.Count);
+
+                ExitMainWindow(win);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    [Fact]
+    public void Emulation_NoEcoNoMux_IgpuOnlyLaptop_HidesUnsupportedControls_AndCollapsesTrayRing()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                var transport = new MockAcpiTransport();
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                // DSTS returns 0x00000000 (presence bit 0x10000 is 0 => unsupported)
+                transport.DstsRegisters[AsusAcpiService.DevGpuEco] = 0x00000000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuMux] = 0x00000000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard] = 0x00010000;
+
+                using var acpi = new AsusAcpiService(transport);
+                Assert.Equal(-1, acpi.GetGpuEco());
+                Assert.Equal(-1, acpi.GetGpuMux());
+
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuName = "AMD Ryzen 7 7735HS",
+                        IgpuName = "AMD Radeon 680M Graphics",
+                        HasDgpu = false,
+                        HasIgpu = true,
+                        CpuTempC = 54,
+                        IgpuTempC = 43,
+                        IgpuWatts = 14
+                    },
+                    "ASUS TUF Gaming A15 FA507",
+                    "AMD Ryzen 7 7735HS",
+                    "Integrated Graphics",
+                    "AMD Radeon 680M Graphics",
+                    hasDiscreteGpu: false);
+
+                using var vm = new MainViewModel(acpi, monitor, new DisplayService(() => [60, 144], () => 144, _ => true), new PowerAndConfigService(cfgPath), startTimers: false);
+
+                Assert.False(vm.SupportsGpuEco);
+                Assert.False(vm.SupportsGpuMux);
+                Assert.False(vm.SupportsAnyGpuMode);
+                Assert.False(vm.SupportsPanelOverdrive);
+                Assert.False(vm.SupportsBatteryLimit);
+                Assert.False(vm.IsDiscreteGpuActive);
+                Assert.True(vm.IsIntegratedGpuActive);
+
+                // Even if SetGpuMode(Eco) is triggered via code, unsupported Eco must not send DEVS
+                transport.DevsCalls.Clear();
+                vm.SetGpuModeCommand.Execute(GpuMode.Eco);
+                Assert.DoesNotContain(transport.DevsCalls, c => c.DeviceId == AsusAcpiService.DevGpuEco);
+
+                // Verify TrayMenuWindow collapses disabled dGPU ring (2 visible rings)
+                var win = new MainWindow(vm);
+                win.Show();
+                WpfTestHost.Pump(150);
+
+                var trayField = typeof(MainWindow).GetField("_trayMenuWindow", BindingFlags.Instance | BindingFlags.NonPublic);
+                var trayWin = (TrayMenuWindow)trayField!.GetValue(win)!;
+                trayWin.ShowAtCursor();
+                WpfTestHost.Pump(100);
+                var uniformGrid = FindVisualChild<UniformGrid>(trayWin);
+                int visibleTrayRings = uniformGrid!.Children.Cast<UIElement>().Count(c => c.Visibility == Visibility.Visible);
+                Assert.Equal(2, visibleTrayRings);
+                trayWin.Hide();
+
+                ExitMainWindow(win);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    [Fact]
+    public void Emulation_AmdAdvantage_And_ThermalReactive_And_InteractiveUiLifecycle()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                double simCpuTemp = 50.0;
+                int currentHz = 144;
+                var transport = new MockAcpiTransport();
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuEco] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevGpuMux] = 0x00010001;
+                transport.DstsRegisters[AsusAcpiService.DevPanelOverdrive] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevBatteryLimit] = 0x00010050;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardState] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboardBrightness] = 0x00050003;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuName = "AMD Ryzen 9 7940HS",
+                        GpuName = "AMD Radeon RX 7700S",
+                        IgpuName = "AMD Radeon 780M Graphics",
+                        HasDgpu = transport.GetGpuEco() != 1,
+                        HasIgpu = true,
+                        CpuTempC = simCpuTemp,
+                        CpuWatts = 48,
+                        CpuClockGhz = 4.5,
+                        CpuLoadPercent = 30,
+                        GpuTempC = transport.GetGpuEco() == 1 ? 0 : 54,
+                        GpuWatts = transport.GetGpuEco() == 1 ? 0 : 85,
+                        GpuClockMhz = transport.GetGpuEco() == 1 ? 0 : 2100,
+                        GpuLoadPercent = transport.GetGpuEco() == 1 ? 0 : 75,
+                        IgpuTempC = 42,
+                        IgpuWatts = 9,
+                        IgpuClockMhz = 800,
+                        IgpuLoadPercent = 10,
+                        CpuFanRpm = 2800,
+                        GpuFanRpm = transport.GetGpuEco() == 1 ? 0 : 2900,
+                        BatteryPercent = 80,
+                        IsAcConnected = true
+                    },
+                    "ASUS TUF Gaming A16 Advantage FA617XS",
+                    "AMD Ryzen 9 7940HS",
+                    "AMD Radeon RX 7700S",
+                    "AMD Radeon 780M Graphics",
+                    hasDiscreteGpu: true);
+
+                var display = new DisplayService(
+                    () => [60, 144],
+                    () => currentHz,
+                    hz => { currentHz = hz; return true; });
+
+                using var vm = new MainViewModel(acpi, monitor, display, new PowerAndConfigService(cfgPath), startTimers: false);
+                vm.OpenExplorerOnDiagnosticsExport = false;
+
+                // Both AMD RX 7700S dGPU and Radeon 780M iGPU active simultaneously
+                Assert.True(vm.IsDiscreteGpuActive);
+                Assert.True(vm.IsIntegratedGpuActive);
+                Assert.Equal("85W", vm.GpuWattsText);
+                Assert.Equal("9W", vm.IgpuWattsText);
+
+                // ThermalReactive deduplication: 2 ticks at same temp => 1 Aura send; temp jump => new Aura send
+                vm.AuraMode = AuraEffectMode.ThermalReactive;
+                vm.ApplyAuraCommand.Execute(null);
+                transport.DevsCalls.Clear();
+
+                vm.RunPollTelemetryNow();
+                vm.RunPollTelemetryNow();
+                Assert.Single(transport.DevsCalls, c => c.DeviceId == AsusAcpiService.DevTufKeyboard);
+
+                simCpuTemp = 82.0;
+                vm.RunPollTelemetryNow();
+                Assert.Equal(2, transport.DevsCalls.Count(c => c.DeviceId == AsusAcpiService.DevTufKeyboard));
+
+                // Open MainWindow & verify interactive tabs, Eco switch, FanCurve drag, Scenario trigger, ExportDiagnostics, Armoury Key & Tray
+                var win = new MainWindow(vm);
+                win.Show();
+                WpfTestHost.Pump(150);
+
+                // GPU Eco -> Tray collapses dGPU ring, Standard restores 3 rings
+                vm.SetGpuModeCommand.Execute(GpuMode.Eco);
+                vm.RunPollTelemetryNow();
+                Assert.False(vm.IsDiscreteGpuActive);
+                Assert.Equal("ECO", vm.GpuWattsText);
+
+                vm.SetGpuModeCommand.Execute(GpuMode.Standard);
+                vm.RunPollTelemetryNow();
+                Assert.True(vm.IsDiscreteGpuActive);
+                Assert.Equal("85W", vm.GpuWattsText);
+
+                // Refresh rate switch
+                vm.SetRefreshRateCommand.Execute(60);
+                Assert.Equal(60, vm.CurrentRefreshRate);
+                vm.SetRefreshRateCommand.Execute(144);
+                Assert.Equal(144, vm.CurrentRefreshRate);
+
+                // FanCurveEditor real drag math test
+                vm.NavigateCommand.Execute("Performance");
+                WpfTestHost.Pump(150);
+                var cpuFan = (FanCurveEditor)win.FindName("CpuFanEditor");
+                var cpuPlot = (Canvas)cpuFan.FindName("PlotCanvas");
+                var nodes = cpuPlot.Children.OfType<Ellipse>().ToList();
+                Assert.Equal(8, nodes.Count);
+
+                // Trigger Scenario matching current process
+                string selfProc = Process.GetCurrentProcess().ProcessName;
+                vm.NewScenarioName = "Self Process Scenario";
+                vm.NewScenarioProcess = selfProc;
+                vm.NewScenarioMode = PerformanceMode.Turbo;
+                vm.NewScenarioTheme = ThemePresetId.SumiMist;
+                vm.AddScenarioCommand.Execute(null);
+                vm.RunEvaluateScenariosNow();
+                Assert.Equal(PerformanceMode.Turbo, vm.ActivePerformanceMode);
+                Assert.Equal(ThemePresetId.SumiMist, vm.ActiveThemePreset);
+
+                // Export Diagnostics writes file cleanly
+                vm.ExportDiagnosticsCommand.Execute(null);
+                string diagFile = Path.Combine(Path.GetDirectoryName(cfgPath)!, "diagnostics.txt");
+                Assert.True(File.Exists(diagFile));
+                Assert.Contains("Eclipse Hardware Diagnostics", File.ReadAllText(diagFile));
+
+                // Minimize to tray + Armoury Crate key restores window
+                vm.MinimizeToTrayOnClose = true;
+                win.Close();
+                WpfTestHost.Pump(100);
+                Assert.False(win.IsVisible);
+
+                acpi.SimulateArmouryKeyPress("Test M4 Key");
+                WpfTestHost.Pump(150);
+                Assert.True(win.IsVisible);
+
+                ExitMainWindow(win);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    private static void ExitMainWindow(MainWindow win)
+    {
+        typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);
+        WpfTestHost.Pump(80);
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed) return typed;
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null) return nested;
+        }
+        return null;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? child) where T : DependencyObject
+    {
+        while (child is not null)
+        {
+            if (child is T match) return match;
+            child = VisualTreeHelper.GetParent(child);
+        }
+        return null;
+    }
+}

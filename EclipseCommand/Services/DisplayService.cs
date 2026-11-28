@@ -13,8 +13,29 @@ public sealed class DisplayService
     private const int CdsUpdateregistry = 0x00000001;
     private const int DispChangeSuccessful = 0;
 
+    private readonly Func<List<int>>? _ratesProvider;
+    private readonly Func<int>? _currentProvider;
+    private readonly Func<int, bool>? _setRateHandler;
+
+    public DisplayService()
+    {
+    }
+
+    internal DisplayService(
+        Func<List<int>> ratesProvider,
+        Func<int> currentProvider,
+        Func<int, bool> setRateHandler)
+    {
+        _ratesProvider = ratesProvider;
+        _currentProvider = currentProvider;
+        _setRateHandler = setRateHandler;
+    }
+
     public List<int> GetAvailableRefreshRates()
     {
+        if (_ratesProvider is not null)
+            return _ratesProvider();
+
         var rates = new SortedSet<int>();
         var dm = CreateDevMode();
         int i = 0;
@@ -36,6 +57,9 @@ public sealed class DisplayService
 
     public int GetCurrentRefreshRate()
     {
+        if (_currentProvider is not null)
+            return _currentProvider();
+
         var dm = CreateDevMode();
         if (EnumDisplaySettings(null, EnumCurrentSettings, ref dm))
             return dm.dmDisplayFrequency;
@@ -44,6 +68,8 @@ public sealed class DisplayService
 
     public bool SetRefreshRate(int targetHz)
     {
+        if (_setRateHandler is not null)
+            return _setRateHandler(targetHz);
         var current = CreateDevMode();
         if (!EnumDisplaySettings(null, EnumCurrentSettings, ref current))
             return false;

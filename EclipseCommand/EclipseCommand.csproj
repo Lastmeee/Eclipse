@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Eclipse.Tests" />
     <Resource Include="app.ico" />
   </ItemGroup>
 
