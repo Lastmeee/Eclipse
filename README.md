@@ -1,66 +1,66 @@
 # Eclipse
 
-Lightweight open-source control center for **ASUS TUF & ROG** gaming laptops on Windows — built with **.NET 9** and **WPF** for direct `\\.\ATKACPI` firmware & USB HID Aura control without bloated background services.
+Лёгкий open-source центр управления для игровых ноутбуков **ASUS TUF и ROG** под Windows — написан на **.NET 9** и **WPF** для прямого взаимодействия с прошивкой через `\\.\ATKACPI` и USB HID Aura без тяжёлых фоновых служб.
 
 ---
 
-## Features
+## Возможности
 
-### Overview & Live Telemetry
-- **Triple Telemetry Rings (`dGPU`, `iGPU`, `CPU`)** + live thermal history graph (`ThermalChart`), RAM usage, SSD temperature, fan RPMs, and AC/battery status via **LibreHardwareMonitorLib** and ASUS **ATKACPI** (`DSTS`).
-- **Performance Modes**: `Silent`, `Balanced`, `Turbo`, and `Manual` — synchronized with Windows power mode overlays.
-- **GPU Modes** *(when supported by hardware)*:
-  - `Eco` — powers off the discrete GPU after safely releasing NVML / hardware monitoring handles to prevent driver crashes.
-  - `Standard` — MSHybrid / Advanced Optimus.
-  - `Optimized` — automatically toggles Eco on battery and Standard on AC.
-  - `Ultimate` — MUX switch direct dGPU output (`DevGpuMux`).
-- **Display & Battery Controls**: one-click refresh rate switching (`ChangeDisplaySettingsEx`), Panel Overdrive toggle, and battery charge limit (`40%–100%`).
+### Обзор и телеметрия (`Overview`)
+- **Тройные индикаторы телеметрии (`dGPU`, `iGPU`, `CPU`)** + живой график температур (`ThermalChart`), данные об использовании ОЗУ, температуре SSD, оборотах вентиляторов и питании (сеть / батарея) на базе **LibreHardwareMonitorLib** и ASUS **ATKACPI** (`DSTS`).
+- **Режимы производительности**: `Silent`, `Balanced`, `Turbo` и `Manual` — с синхронизацией системных схем электропитания Windows.
+- **Режимы видеокарты** *(при поддержке конкретной моделью)*:
+  - `Eco` — отключает дискретную видеокарту с предварительным безопасным освобождением NVML / сенсоров во избежание сбоев драйвера.
+  - `Standard` — гибридный режим MSHybrid / Advanced Optimus.
+  - `Optimized` — автоматический переход в `Eco` от батареи и `Standard` от сети.
+  - `Ultimate` — прямой вывод на dGPU через аппаратный MUX-переключатель (`DevGpuMux`).
+- **Экран и батарея**: переключение частоты обновления экрана (`ChangeDisplaySettingsEx`), `Panel Overdrive` и лимит заряда аккумулятора (`40%–100%`).
 
-### Performance & Custom Fan Curves
-- **CPU Power Limits**:
-  - **AMD Ryzen**: `SPL` (Sustained), `sPPT` (2-min Boost), and `fPPT` (Peak Boost).
-  - **Intel Core**: automatically switches labels and limits to `PL1 (Sustained)` / `PL2 (Turbo Boost)` and skips unsupported AMD `fPPT` calls.
-- **Interactive 8-Point Fan Curves**: drag-and-drop curves for **CPU**, **GPU**, and **Mid Fan** (auto-enabled on 3-fan ROG chassis), plus `Quiet`, `Default`, and `MaxCool` presets.
+### Производительность и кривые вентиляторов (`Performance / Fans`)
+- **Лимиты мощности процессора (TDP)**:
+  - **AMD Ryzen**: `SPL` (длительный), `sPPT` (2-минутный буст) и `fPPT` (пиковый буст).
+  - **Intel Core**: автоматическое переключение на `PL1 (Sustained)` / `PL2 (Turbo Boost)` и пропуск неподдерживаемого вызова `fPPT`.
+- **Интерактивные 8-точечные кривые вентиляторов**: настройка кривых для **CPU**, **GPU** и **среднего вентилятора (`Mid Fan`)** на 3-вентиляторных шасси ROG, а также быстрые пресеты `Quiet`, `Default` и `MaxCool`.
 
-### Aura Sync & UI Themes
-- **Theme Presets**: **Blood Moon** (*Crimson Eclipse*), **Sumi-e Mist** (*Silver Lunar Ink*), and **Crimson Field** (*Scarlet Horizon*) with dynamic window underglow.
-- **Lighting Effects**: `Static`, `Breathing`, `ColorCycle`, `Strobing`, and **`ThermalReactive`** (dynamically shifts keyboard color from CPU temperature with deduplicated EC updates).
-- **Hardware Aura Backends**:
-  - **TUF ACPI** (`0x00100056` and `0x0010005A` fallback) + brightness (`0x00050021`) + boot/awake/sleep state (`0x00100057` with automatic fallback for newer EC revisions that reject the save bit).
-  - **ROG USB HID** (64-byte `0x5D` feature reports over ASUS VID `0x0B05`).
-- **Interactive Keyboard Preview**: automatically selects **100-key Full ANSI + NumPad** or **77-key Compact** layout (`TUF A14`, `Zephyrus G14/G16/M16`, `Flow X13/X16/Z13`).
+### Подсветка Aura и темы оформления (`Aura & Themes`)
+- **Темы интерфейса**: **Blood Moon** (*Crimson Eclipse*), **Sumi-e Mist** (*Silver Lunar Ink*) и **Crimson Field** (*Scarlet Horizon*) с динамическим свечением рамки окна.
+- **Эффекты клавиатуры**: `Static`, `Breathing`, `ColorCycle`, `Strobing` и **`ThermalReactive`** (плавное изменение цвета клавиатуры от температуры CPU с защитой от лишних повторных пакетов в EC).
+- **Аппаратные бэкенды подсветки**:
+  - **TUF ACPI** (`0x00100056` и резервный протокол v2 `0x0010005A`) + управление яркостью (`0x00050021`) + состояния при загрузке/работе/сне (`0x00100057` с автооткатом, если EC отклоняет save-бит).
+  - **ROG USB HID** (64-байтные feature-репорты `0x5D` через ASUS VID `0x0B05`).
+- **Интерактивный превью-виджет клавиатуры**: автоматический выбор между **полноразмерной раскладкой на 100 клавиш (с NumPad)** и **компактной на 77 клавиш** (`TUF A14`, `Zephyrus G14/G16/M16`, `Flow X13/X16/Z13`).
 
-### Scenarios, Hotkeys & System Tray
-- **Process Scenarios**: bind running executables (e.g., games) to automatically switch Performance Mode, Theme Preset, and optional refresh rate.
-- **Armoury Crate / M4 Key Listener**: listens via WMI + HID vendor reports to open/restore Eclipse cleanly.
-- **Custom Dark Tray Menu & Diagnostics**: minimize to tray, custom compact popup widget (`TrayMenuWindow`) collapsing inactive GPUs, Windows startup toggle (`--minimized`), and one-click `diagnostics.txt` hardware dump.
+### Сценарии, горячие клавиши и системный трей (`Scenarios & System`)
+- **Сценарии по процессам**: привязка исполняемых файлов (например, игр) к автоматическому переключению режима производительности, темы и частоты экрана.
+- **Перехват клавиши Armoury Crate / M4**: прослушивание событий WMI и HID для быстрого открытия или разворачивания окна Eclipse.
+- **Кастомное тёмное меню трея и диагностика**: сворачивание в трей, всплывающий мини-виджет (`TrayMenuWindow`) со скрытием отключённого dGPU, опция автозапуска с Windows (`--minimized`) и выгрузка отчёта `diagnostics.txt`.
 
 ---
 
-## Hardware Compatibility (`ASUS TUF` & `ROG`)
+## Совместимость с моделями ASUS TUF и ROG
 
-On startup, Eclipse probes WMI/SMBIOS model metadata, `\\.\ATKACPI` `DSTS` device bits, and USB HID (`0x0B05`) endpoints, adapting controls and safety limits automatically:
+При запуске Eclipse считывает модель и процессор через WMI/SMBIOS, опрашивает регистры `\\.\ATKACPI` (`DSTS`) и USB HID (`0x0B05`), автоматически подстраивая интерфейс и доступные лимиты:
 
-| Series / Platform | Auto-Detected Capabilities |
+| Серия / платформа | Автоопределяемые возможности |
 |---|---|
-| **ASUS TUF Gaming** (`A14`, `A15`, `A16 Advantage`, `A18`, `F15`, `F16`, `Dash`) | TUF ACPI RGB v1/v2, EC state save-bit fallback, AMD dGPU (`RX` series) + iGPU handling, Compact 77-key layout on `A14` |
-| **ASUS ROG** (`Strix`, `SCAR`, `Zephyrus`, `Flow`) | Higher AMD/Intel power limits, USB HID Aura (`0x5D`), 3rd / Mid fan curve (`DevMidFanCurve`) when supported, Compact 77-key layout on `G14`/`G16`/`M16`/`Flow` |
-| **Non-ASUS / Disconnected ACPI** | Safe fallback to **UI Simulation** mode without crashing |
+| **ASUS TUF Gaming** (`A14`, `A15`, `A16 Advantage`, `A18`, `F15`, `F16`, `Dash`) | TUF ACPI RGB v1/v2, откат save-бита состояния клавиатуры, корректная работа AMD Advantage dGPU (`RX`-серия) и iGPU, компактная 77-клавишная раскладка для `A14` |
+| **ASUS ROG** (`Strix`, `SCAR`, `Zephyrus`, `Flow`) | Повышенные лимиты питания AMD/Intel, USB HID Aura (`0x5D`), 3-й вентилятор (`DevMidFanCurve`) при наличии в прошивке, компактная 77-клавишная раскладка для `G14`/`G16`/`M16`/`Flow` |
+| **Другие ноутбуки / без ATKACPI** | Безопасный переход в режим **симуляции UI** без ошибок и падений |
 
-> Configuration is stored locally at `%LocalAppData%\EclipseCommand\config.json`.
+> Конфигурация сохраняется локально в `%LocalAppData%\EclipseCommand\config.json`.
 
 ---
 
-## Project Structure
+## Структура репозитория
 
 ```text
 ├── EclipseCommand.sln
 ├── EclipseCommand/
-│   ├── EclipseCommand.csproj      # .NET 9 WPF x64 app (AssemblyName: Eclipse)
-│   ├── app.manifest               # PerMonitorV2 DPI & asInvoker manifest
-│   ├── Models/HardwareModels.cs   # Modes, curves, themes, capabilities & config
+│   ├── EclipseCommand.csproj      # Приложение .NET 9 WPF x64 (AssemblyName: Eclipse)
+│   ├── app.manifest               # PerMonitorV2 DPI и манифест asInvoker
+│   ├── Models/HardwareModels.cs   # Режимы, кривые, темы, возможности железа и конфиг
 │   ├── Services/
-│   │   ├── AsusAcpiService.cs     # ATKACPI DeviceIoControl, HID Aura & hotkeys
+│   │   ├── AsusAcpiService.cs     # ATKACPI DeviceIoControl, HID Aura и горячие клавиши
 │   │   ├── HardwareMonitorService.cs
 │   │   ├── PowerAndConfigService.cs
 │   │   └── DisplayService.cs
@@ -69,49 +69,49 @@ On startup, Eclipse probes WMI/SMBIOS model metadata, `\\.\ATKACPI` `DSTS` devic
 │   ├── MainWindow.xaml(.cs)
 │   └── TrayMenuWindow.xaml(.cs)
 └── Eclipse.Tests/
-    ├── Eclipse.Tests.csproj       # xUnit compatibility & emulation suite
-    ├── CompatibilityTests.cs      # Model classification, ACPI decoders, live host UI
-    ├── EmulationAndUiTests.cs     # End-to-end TUF/ROG hardware emulations + WPF UI lifecycle
-    ├── MockAcpiTransport.cs       # In-memory ATKACPI / HID Aura emulator
-    └── WpfTestHost.cs             # Shared single-STA WPF Dispatcher test host
+    ├── Eclipse.Tests.csproj       # Набор xUnit-тестов совместимости и эмуляций
+    ├── CompatibilityTests.cs      # Классификация моделей, декодеры ACPI, тест на текущем ПК
+    ├── EmulationAndUiTests.cs     # Сквозные эмуляции TUF/ROG и жизненного цикла WPF UI
+    ├── MockAcpiTransport.cs       # Эмулятор ATKACPI / HID Aura в памяти
+    └── WpfTestHost.cs             # Единый STA Dispatcher-хост для UI-тестов
 ```
 
 ---
 
-## Requirements
+## Системные требования
 
 - **Windows 10 / Windows 11** (64-bit)
-- **.NET 9 SDK** (for building) or **.NET 9 Desktop Runtime (x64)**
-- **ASUS System Control Interface** driver (for live `\\.\ATKACPI` hardware control)
+- **.NET 9 SDK** (для сборки из исходников) или **.NET 9 Desktop Runtime (x64)** (для запуска готового `.exe`)
+- Установленный драйвер **ASUS System Control Interface** (для живого управления через `\\.\ATKACPI`)
 
 ---
 
-## Build, Test & Publish
+## Сборка, тесты и публикация
 
-Clone the repository and switch to the development branch if needed:
+Клонирование репозитория:
 
 ```powershell
 git clone https://github.com/Lastmeee/Eclipse.git
 cd Eclipse
 ```
 
-### Run Unit, Hardware Compatibility & Emulation Tests
+### Запуск модульных тестов, проверок совместимости и эмуляций
 
 ```powershell
 dotnet test EclipseCommand.sln -c Debug
 ```
 
-### Publish Release Binary (`Eclipse.exe`)
+### Публикация Release-сборки (`Eclipse.exe`)
 
 ```powershell
 dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-self-contained
 ```
 
-The compiled executable will be placed in:
+Готовый исполняемый файл появится по пути:
 `EclipseCommand\bin\Release\net9.0-windows\win-x64\publish\Eclipse.exe`
 
 ---
 
-## Disclaimer
+## Дисклеймер
 
-Direct ACPI (`DEVS`/`DSTS`) hardware writes, power limits (`SPL`/`sPPT`/`fPPT`, `PL1`/`PL2`), GPU Eco/MUX switching, and custom fan curves modify laptop firmware parameters. Use sensible limits and test settings gradually on your specific model.
+Прямая запись в ACPI (`DEVS`/`DSTS`), изменение лимитов питания (`SPL`/`sPPT`/`fPPT`, `PL1`/`PL2`), переключение GPU Eco/MUX и пользовательские кривые вентиляторов напрямую управляют параметрами прошивки ноутбука. Используйте разумные значения и тестируйте настройки постепенно на своей модели.
