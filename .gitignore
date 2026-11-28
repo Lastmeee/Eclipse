@@ -1,16 +1,65 @@
 # Build artifacts
-bin/
-obj/
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
 publish/
+artifacts/
+out/
 
-# Local .NET CLI & IDE caches
+# Test results & coverage
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+BenchmarkDotNet.Artifacts/
+
+# Local .NET / NuGet caches
 .dotnet_home/
+packages/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.fragment.lock.json
+*.assets.json
+
+# IDEs & editors (Visual Studio, Rider, VS Code)
 .vs/
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
 *.cache
+.idea/
+*.DotSettings.user
+_ReSharper*/
+*.[Rr]e[Ss]harper
+.vscode/*
+!.vscode/extensions.json
 
-# OS / temporary files
-Thumbs.db
-Desktop.ini
+# Logs, dumps & generated diagnostics
 *.log
+*.binlog
+*.dmp
+*.tmp
+*.bak*
+*.swp
+diagnostics*.txt
+
+# Local environment / secrets
+.env
+.env.*
+appsettings.Local.json
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+*.lnk
