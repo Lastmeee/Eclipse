@@ -2,6 +2,12 @@
 
 Лёгкий open-source центр управления для игровых ноутбуков **ASUS TUF и ROG** под Windows — написан на **.NET 9** и **WPF** для прямого взаимодействия с прошивкой через `\\.\ATKACPI` и USB HID Aura без тяжёлых фоновых служб.
 
+[![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest)
+
+### Скачать готовую сборку (`Release v1.0.0`)
+- **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
+- **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл (работает на любой Windows 10/11 без установки .NET).
+
 ---
 
 ## Возможности
@@ -116,14 +122,27 @@ cd Eclipse
 dotnet test EclipseCommand.sln -c Debug
 ```
 
-### Публикация Release-сборки (`Eclipse.exe`)
+### Быстрая сборка одним файлом (`build.bat`)
+
+Для локальной сборки в один `Eclipse.exe` прямо в папку `Release\` в корне репозитория запустите:
 
 ```powershell
-dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-self-contained
+.\build.bat
 ```
 
-Готовый исполняемый файл появится по пути:
-`EclipseCommand\bin\Release\net9.0-windows\win-x64\publish\Eclipse.exe`
+Для полностью автономной сборки (без требования .NET 9 Runtime):
+
+```powershell
+.\build.bat standalone
+```
+
+Или вручную через CLI:
+
+```powershell
+dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Release
+```
+
+Готовый файл появится по пути `Release\Eclipse.exe`.
 
 ---
 
