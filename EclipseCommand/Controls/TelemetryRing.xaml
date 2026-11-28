@@ -1,0 +1,61 @@
+<UserControl x:Class="EclipseCommand.Controls.TelemetryRing"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="216" Height="216">
+    <Grid>
+        <Canvas x:Name="RingCanvas" Width="216" Height="216">
+            <!-- Outer ambient glow -->
+            <Ellipse x:Name="AmbientAura" Width="190" Height="190" Canvas.Left="13" Canvas.Top="13" Opacity="0.22">
+                <Ellipse.Effect>
+                    <BlurEffect Radius="22" />
+                </Ellipse.Effect>
+            </Ellipse>
+
+            <!-- Ticks layer -->
+            <Canvas x:Name="TicksLayer" Width="216" Height="216" />
+
+            <!-- Inner concentric track -->
+            <Ellipse Width="156" Height="156" Canvas.Left="30" Canvas.Top="30"
+                     Stroke="#283040" StrokeThickness="10" Fill="#0F1219" />
+            <Ellipse Width="134" Height="134" Canvas.Left="41" Canvas.Top="41"
+                     Stroke="#1D222E" StrokeThickness="1" />
+
+            <!-- Glowing Progress Arc -->
+            <Path x:Name="ProgressArcGlow" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55">
+                <Path.Effect>
+                    <BlurEffect Radius="10" />
+                </Path.Effect>
+            </Path>
+            <Path x:Name="ProgressArc" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <!-- Center Telemetry Readout -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText"
+                       Text="GPU"
+                       Foreground="#9CA5B8"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center" />
+            <TextBlock x:Name="PrimaryText"
+                       Text="120W"
+                       Foreground="#FFFFFF"
+                       FontSize="30"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Margin="0,1,0,1" />
+            <TextBlock x:Name="SecondaryText"
+                       Text="61°C"
+                       Foreground="#C5CDDC"
+                       FontSize="16"
+                       FontWeight="Medium"
+                       HorizontalAlignment="Center" />
+            <TextBlock x:Name="DetailText"
+                       Text="82% • 2140 MHz"
+                       Foreground="#7C869B"
+                       FontSize="10.5"
+                       HorizontalAlignment="Center"
+                       Margin="0,3,0,0" />
+        </StackPanel>
+    </Grid>
+</UserControl>

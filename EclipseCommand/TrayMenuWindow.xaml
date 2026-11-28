@@ -1,0 +1,233 @@
+<Window x:Class="EclipseCommand.TrayMenuWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EclipseCommand.Controls"
+        xmlns:models="clr-namespace:EclipseCommand.Models"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        Foreground="{StaticResource LunarWhiteBrush}"
+        FontFamily="Segoe UI">
+
+    <Grid Margin="12">
+        <!-- Dynamic Underglow Halo -->
+        <Border CornerRadius="14" Background="#0C0E13" IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect Color="{Binding WindowUnderglowColor}"
+                                  BlurRadius="20"
+                                  ShadowDepth="0"
+                                  Opacity="0.45" />
+            </Border.Effect>
+        </Border>
+
+        <Border Width="312"
+                CornerRadius="14"
+                Background="#F50D1017"
+                BorderThickness="1"
+                ClipToBounds="True">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#40485C" Offset="0" />
+                    <GradientStop Color="#232836" Offset="0.55" />
+                    <GradientStop Color="{Binding WindowUnderglowColor}" Offset="1" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+
+            <StackPanel>
+                <!-- Top Accent Line -->
+                <Rectangle Height="2" Opacity="0.85">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="{Binding WindowUnderglowColor}" Offset="0.5" />
+                            <GradientStop Color="#00000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <StackPanel Margin="14,12,14,14">
+                    <!-- Header + Live Telemetry Summary -->
+                    <Grid Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="8" Height="8" CornerRadius="4" Margin="0,0,8,0">
+                                <Border.Background>
+                                    <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
+                                </Border.Background>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="{Binding WindowUnderglowColor}" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
+                                </Border.Effect>
+                            </Border>
+                            <TextBlock Text="ECLIPSE COMMAND"
+                                       Foreground="#F8FAFC"
+                                       FontSize="12"
+                                       FontWeight="Bold" />
+                        </StackPanel>
+
+                        <Border HorizontalAlignment="Right"
+                                Background="#171C27"
+                                BorderBrush="#2A3142"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="7,2">
+                            <TextBlock Text="{Binding ActivePerformanceMode}"
+                                       Foreground="#CBD5E1"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold" />
+                        </Border>
+                    </Grid>
+
+                    <!-- 3 Compact Circular Gauges (Disabled dGPU / iGPU auto-collapsed in tray only) -->
+                    <Border Background="#131722"
+                            BorderBrush="#242A3A"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="8,8"
+                            Margin="0,0,0,12">
+                        <UniformGrid Rows="1">
+                            <StackPanel HorizontalAlignment="Center"
+                                        Visibility="{Binding IsDiscreteGpuActive, Converter={StaticResource BoolToVisibility}}">
+                                <Viewbox Width="84" Height="84">
+                                    <controls:TelemetryRing IsCompact="True"
+                                                            Title="dGPU"
+                                                            PrimaryValue="{Binding GpuTempText}"
+                                                            SecondaryValue="{Binding GpuWattsText}"
+                                                            Progress="{Binding GpuRingProgress}"
+                                                            AccentColor="#EEF2F9" />
+                                </Viewbox>
+                            </StackPanel>
+
+                            <StackPanel HorizontalAlignment="Center"
+                                        Visibility="{Binding IsIntegratedGpuActive, Converter={StaticResource BoolToVisibility}}">
+                                <Viewbox Width="84" Height="84">
+                                    <controls:TelemetryRing IsCompact="True"
+                                                            Title="iGPU"
+                                                            PrimaryValue="{Binding IgpuTempText}"
+                                                            SecondaryValue="{Binding IgpuWattsText}"
+                                                            Progress="{Binding IgpuRingProgress}"
+                                                            AccentColor="#38BDF8" />
+                                </Viewbox>
+                            </StackPanel>
+
+                            <StackPanel HorizontalAlignment="Center">
+                                <Viewbox Width="84" Height="84">
+                                    <controls:TelemetryRing IsCompact="True"
+                                                            Title="CPU"
+                                                            PrimaryValue="{Binding CpuTempText}"
+                                                            SecondaryValue="{Binding CpuWattsText}"
+                                                            Progress="{Binding CpuRingProgress}"
+                                                            AccentColor="{Binding WindowUnderglowColor}" />
+                                </Viewbox>
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- Performance Mode Quick Switch -->
+                    <TextBlock Text="PERFORMANCE MODE"
+                               Foreground="#8E98AB"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,6" />
+                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <RadioButton Content="Silent"
+                                     GroupName="TrayPerf"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="8,6"
+                                     FontSize="12"
+                                     Margin="0,0,6,6"
+                                     Command="{Binding SetPerformanceModeCommand}"
+                                     CommandParameter="{x:Static models:PerformanceMode.Silent}"
+                                     IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Silent, Mode=OneWay}" />
+                        <RadioButton Content="Balanced"
+                                     GroupName="TrayPerf"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="8,6"
+                                     FontSize="12"
+                                     Margin="0,0,0,6"
+                                     Command="{Binding SetPerformanceModeCommand}"
+                                     CommandParameter="{x:Static models:PerformanceMode.Balanced}"
+                                     IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Balanced, Mode=OneWay}" />
+                        <RadioButton Content="Turbo"
+                                     GroupName="TrayPerf"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="8,6"
+                                     FontSize="12"
+                                     Margin="0,0,6,0"
+                                     Command="{Binding SetPerformanceModeCommand}"
+                                     CommandParameter="{x:Static models:PerformanceMode.Turbo}"
+                                     IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Turbo, Mode=OneWay}" />
+                        <RadioButton Content="Manual"
+                                     GroupName="TrayPerf"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="8,6"
+                                     FontSize="12"
+                                     Command="{Binding SetPerformanceModeCommand}"
+                                     CommandParameter="{x:Static models:PerformanceMode.Manual}"
+                                     IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Manual, Mode=OneWay}" />
+                    </UniformGrid>
+
+                    <!-- GPU Mode Quick Switch -->
+                    <TextBlock Text="GPU MODE"
+                               Foreground="#8E98AB"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,6" />
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <RadioButton Content="Eco"
+                                     GroupName="TrayGpu"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="6,6"
+                                     FontSize="11.5"
+                                     Margin="0,0,6,0"
+                                     Command="{Binding SetGpuModeCommand}"
+                                     CommandParameter="{x:Static models:GpuMode.Eco}"
+                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Eco, Mode=OneWay}" />
+                        <RadioButton Content="Standard"
+                                     GroupName="TrayGpu"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="6,6"
+                                     FontSize="11.5"
+                                     Margin="0,0,6,0"
+                                     Command="{Binding SetGpuModeCommand}"
+                                     CommandParameter="{x:Static models:GpuMode.Standard}"
+                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Standard, Mode=OneWay}" />
+                        <RadioButton Content="Optimized"
+                                     GroupName="TrayGpu"
+                                     Style="{StaticResource SegmentedRadioStyle}"
+                                     Padding="6,6"
+                                     FontSize="11.5"
+                                     Command="{Binding SetGpuModeCommand}"
+                                     CommandParameter="{x:Static models:GpuMode.Optimized}"
+                                     IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Optimized, Mode=OneWay}" />
+                    </UniformGrid>
+
+                    <Border Height="1" Background="#222838" Margin="0,0,0,10" />
+
+                    <!-- Open & Exit Actions -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="Open Eclipse Command"
+                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                Padding="10,7"
+                                FontSize="12"
+                                Margin="0,0,8,0"
+                                Click="OnOpenClick" />
+                        <Button Grid.Column="1"
+                                Content="Exit"
+                                Style="{StaticResource EclipsePillButtonStyle}"
+                                Padding="14,7"
+                                FontSize="12"
+                                Click="OnExitClick" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

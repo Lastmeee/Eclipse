@@ -1,0 +1,16 @@
+# Build artifacts
+bin/
+obj/
+publish/
+
+# Local .NET CLI & IDE caches
+.dotnet_home/
+.vs/
+*.user
+*.suo
+*.cache
+
+# OS / temporary files
+Thumbs.db
+Desktop.ini
+*.log

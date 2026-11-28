@@ -1,0 +1,10 @@
+<UserControl x:Class="EclipseCommand.Controls.ThermalChart"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinHeight="120"
+             SizeChanged="OnSizeChanged">
+    <Grid>
+        <Canvas x:Name="GridCanvas" IsHitTestVisible="False" />
+        <Canvas x:Name="SeriesCanvas" IsHitTestVisible="False" ClipToBounds="True" />
+    </Grid>
+</UserControl>

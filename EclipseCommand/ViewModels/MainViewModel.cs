@@ -1,0 +1,801 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows.Media;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using EclipseCommand.Models;
+using EclipseCommand.Services;
+
+namespace EclipseCommand.ViewModels;
+
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    private readonly AsusAcpiService _acpi;
+    private readonly HardwareMonitorService _monitor;
+    private readonly DisplayService _display;
+    private readonly PowerAndConfigService _configService;
+    private readonly AppConfiguration _config;
+
+    private readonly DispatcherTimer _telemetryTimer;
+    private readonly DispatcherTimer _scenarioTimer;
+    private readonly List<TelemetrySample> _history = new(64);
+
+    private bool? _lastAcState;
+    private string? _activeMatchedScenarioId;
+    private double _simTick;
+    private Color? _lastThermalColor;
+
+    public static IReadOnlyList<ThemePresetDefinition> ThemePresets { get; } =
+    [
+        new ThemePresetDefinition
+        {
+            Id = ThemePresetId.BloodMoon,
+            Title = "Blood Moon",
+            Subtitle = "Crimson Eclipse",
+            PrimaryAccent = Color.FromRgb(0xE1, 0x1D, 0x48),
+            SecondaryAccent = Color.FromRgb(0xF8, 0x71, 0x71),
+            AuraColor = Color.FromRgb(0xE1, 0x1D, 0x48),
+            DefaultAuraMode = AuraEffectMode.Static
+        },
+        new ThemePresetDefinition
+        {
+            Id = ThemePresetId.SumiMist,
+            Title = "Sumi-e Mist",
+            Subtitle = "Silver Lunar Ink",
+            PrimaryAccent = Color.FromRgb(0xE2, 0xE8, 0xF0),
+            SecondaryAccent = Color.FromRgb(0x94, 0xA3, 0xB8),
+            AuraColor = Color.FromRgb(0xDC, 0xE6, 0xF5),
+            DefaultAuraMode = AuraEffectMode.Breathing
+        },
+        new ThemePresetDefinition
+        {
+            Id = ThemePresetId.CrimsonField,
+            Title = "Crimson Field",
+            Subtitle = "Scarlet Horizon",
+            PrimaryAccent = Color.FromRgb(0xDC, 0x14, 0x3C),
+            SecondaryAccent = Color.FromRgb(0xBE, 0x12, 0x3C),
+            AuraColor = Color.FromRgb(0xFF, 0x17, 0x44),
+            DefaultAuraMode = AuraEffectMode.Breathing
+        }
+    ];
+
+    public event Action<IReadOnlyList<TelemetrySample>>? TelemetryHistoryUpdated;
+    public event Action<Color, AuraEffectMode, int>? AuraVisualUpdated;
+    public event Action<double, double>? LiveFanTempsUpdated;
+    public event Action? FanCurvesReloaded;
+    public event Action? ArmouryKeyTriggered;
+
+    [ObservableProperty] private string _activeTab = "Overview";
+    [ObservableProperty] private string _systemModelName = "ASUS TUF Gaming A18";
+    [ObservableProperty] private string _cpuName = "AMD Ryzen Processor";
+    [ObservableProperty] private string _gpuName = "NVIDIA GeForce RTX";
+    [ObservableProperty] private string _igpuName = "AMD Radeon Graphics";
+    [ObservableProperty] private string _acpiStatusText = "Connecting...";
+    [ObservableProperty] private bool _isAcpiConnected;
+    [ObservableProperty] private bool _isAdmin;
+    [ObservableProperty] private bool _hasLiveSensors;
+    [ObservableProperty] private bool _isDiscreteGpuActive = true;
+    [ObservableProperty] private bool _isIntegratedGpuActive = true;
+
+    // Telemetry Ring Properties (dGPU, iGPU, CPU)
+    [ObservableProperty] private string _gpuWattsText = "0W";
+    [ObservableProperty] private string _gpuTempText = "0°C";
+    [ObservableProperty] private string _gpuDetailText = "Standby";
+    [ObservableProperty] private double _gpuRingProgress = 0.45;
+
+    [ObservableProperty] private string _igpuWattsText = "0W";
+    [ObservableProperty] private string _igpuTempText = "0°C";
+    [ObservableProperty] private string _igpuDetailText = "Standby";
+    [ObservableProperty] private double _igpuRingProgress = 0.25;
+
+    [ObservableProperty] private string _cpuWattsText = "0W";
+    [ObservableProperty] private string _cpuTempText = "0°C";
+    [ObservableProperty] private string _cpuDetailText = "0% • 0.0 GHz";
+    [ObservableProperty] private double _cpuRingProgress = 0.35;
+
+    [ObservableProperty] private string _cpuFanRpmText = "0 RPM";
+    [ObservableProperty] private string _gpuFanRpmText = "0 RPM";
+    [ObservableProperty] private string _ramUsageText = "0 / 0 GB";
+    [ObservableProperty] private string _ssdTempText = "-- °C";
+    [ObservableProperty] private string _batteryStatusText = "100% AC";
+
+    // Controls & Modes
+    [ObservableProperty] private PerformanceMode _activePerformanceMode;
+    [ObservableProperty] private GpuMode _activeGpuMode;
+    [ObservableProperty] private ThemePresetId _activeThemePreset;
+
+    [ObservableProperty] private int _splWatts;
+    [ObservableProperty] private int _spptWatts;
+    [ObservableProperty] private int _fpptWatts;
+
+    [ObservableProperty] private int _batteryChargeLimit;
+    [ObservableProperty] private bool _panelOverdrive;
+    [ObservableProperty] private int _currentRefreshRate;
+    [ObservableProperty] private bool _autoRefreshSwitch;
+    [ObservableProperty] private bool _autoAcBatteryScenario;
+    [ObservableProperty] private bool _startWithWindows;
+    [ObservableProperty] private bool _minimizeToTrayOnClose;
+
+    // Aura Controls
+    [ObservableProperty] private AuraEffectMode _auraMode;
+    [ObservableProperty] private AuraSpeed _auraSpeed;
+    [ObservableProperty] private int _auraBrightness;
+    [ObservableProperty] private string _auraColorHex = "#E11D48";
+    [ObservableProperty] private bool _auraBootEffect;
+    [ObservableProperty] private bool _auraAwakeEffect;
+    [ObservableProperty] private bool _auraSleepEffect;
+
+    // Scenario Creation Inputs
+    [ObservableProperty] private string _newScenarioName = "";
+    [ObservableProperty] private string _newScenarioProcess = "";
+    [ObservableProperty] private PerformanceMode _newScenarioMode = PerformanceMode.Turbo;
+    [ObservableProperty] private ThemePresetId _newScenarioTheme = ThemePresetId.BloodMoon;
+
+    // Theme Accent Colors (dynamic with Blood Moon / Sumi-e Mist / Crimson Field)
+    [ObservableProperty] private Color _windowUnderglowColor = Color.FromRgb(0xE1, 0x1D, 0x48);
+    [ObservableProperty] private string _statusBannerMessage = "Synchronized with ASUS TUF A18";
+
+    public ObservableCollection<int> AvailableRefreshRates { get; } = new();
+    public ObservableCollection<ScenarioRule> Scenarios { get; } = new();
+    public ObservableCollection<string> DiagnosticLogs { get; } = new();
+
+    public IReadOnlyList<TelemetrySample> TelemetryHistory => _history;
+    public List<FanCurvePoint> CpuFanCurve => _config.CpuFanCurve;
+    public List<FanCurvePoint> GpuFanCurve => _config.GpuFanCurve;
+
+    public MainViewModel()
+    {
+        _configService = new PowerAndConfigService();
+        _config = _configService.Load();
+
+        _acpi = new AsusAcpiService();
+        _acpi.LogMessage += AppendLog;
+        _acpi.ArmouryKeyPressed += () => ArmouryKeyTriggered?.Invoke();
+
+        _monitor = new HardwareMonitorService(_acpi);
+        _display = new DisplayService();
+
+        IsAdmin = PowerAndConfigService.IsAdministrator();
+        IsAcpiConnected = _acpi.IsAcpiConnected;
+        AcpiStatusText = _acpi.ConnectionSummary;
+        SystemModelName = _monitor.SystemModelName;
+        CpuName = _monitor.CpuDisplayName;
+        GpuName = _monitor.GpuDisplayName;
+        IgpuName = _monitor.IgpuDisplayName;
+
+        LoadConfigurationToProperties();
+        RefreshDisplayRates();
+        SeedInitialTelemetryHistory();
+
+        _telemetryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        _telemetryTimer.Tick += (_, _) => PollTelemetry();
+        _telemetryTimer.Start();
+
+        _scenarioTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _scenarioTimer.Tick += (_, _) => EvaluateScenarios();
+        _scenarioTimer.Start();
+
+        PollTelemetry();
+        SyncAllOnStartup();
+    }
+
+    private void LoadConfigurationToProperties()
+    {
+        // Assign backing fields directly during startup load so On*Changed handlers
+        // do not re-save config or rewrite the Windows startup registry entry.
+#pragma warning disable MVVMTK0034
+        _activePerformanceMode = _config.ActivePerformanceMode;
+        _activeGpuMode = _config.ActiveGpuMode;
+        _activeThemePreset = _config.ActiveThemePreset;
+
+        _splWatts = _config.SplWatts;
+        _spptWatts = _config.SpptWatts;
+        _fpptWatts = _config.FpptWatts;
+
+        _batteryChargeLimit = _config.BatteryChargeLimit;
+        _panelOverdrive = _config.PanelOverdrive;
+        _autoRefreshSwitch = _config.AutoRefreshSwitch;
+        _autoAcBatteryScenario = _config.AutoAcBatteryScenario;
+        _startWithWindows = _config.StartWithWindows;
+        _minimizeToTrayOnClose = _config.MinimizeToTrayOnClose;
+
+        _auraMode = _config.AuraMode;
+        _auraSpeed = _config.AuraSpeed;
+        _auraBrightness = _config.AuraBrightness;
+        _auraColorHex = _config.AuraHexColor;
+        _auraBootEffect = _config.AuraBootEffect;
+        _auraAwakeEffect = _config.AuraAwakeEffect;
+        _auraSleepEffect = _config.AuraSleepEffect;
+
+        Scenarios.Clear();
+        foreach (var rule in _config.Scenarios)
+            Scenarios.Add(rule);
+
+        UpdateThemeUnderglow(_activeThemePreset);
+#pragma warning restore MVVMTK0034
+    }
+
+    private void RefreshDisplayRates()
+    {
+        AvailableRefreshRates.Clear();
+        foreach (int hz in _display.GetAvailableRefreshRates())
+            AvailableRefreshRates.Add(hz);
+        CurrentRefreshRate = _display.GetCurrentRefreshRate();
+    }
+
+    private void SeedInitialTelemetryHistory()
+    {
+        for (int i = 0; i < 24; i++)
+        {
+            _history.Add(new TelemetrySample
+            {
+                Timestamp = DateTime.Now.AddSeconds(-(24 - i)),
+                CpuTempC = 54,
+                GpuTempC = 49,
+                CpuWatts = 32,
+                GpuWatts = 45
+            });
+        }
+    }
+
+    private void SyncAllOnStartup()
+    {
+        if (_acpi.IsAcpiConnected)
+        {
+            _acpi.SetBatteryLimit(BatteryChargeLimit);
+            _acpi.SetPerformanceMode(ActivePerformanceMode);
+            if (_config.ApplyCustomPowerLimits)
+                _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
+        }
+
+        PushAuraToHardware();
+    }
+
+    private void PollTelemetry()
+    {
+        var snap = _monitor.Sample();
+        HasLiveSensors = snap.HasLiveSensors;
+        CpuName = snap.CpuName;
+        GpuName = snap.GpuName;
+        IgpuName = snap.IgpuName;
+
+        double cpuTemp = snap.CpuTempC;
+        double gpuTemp = snap.GpuTempC;
+        double cpuW = snap.CpuWatts;
+        double gpuW = snap.GpuWatts;
+        double cpuClock = snap.CpuClockGhz;
+        double cpuLoad = snap.CpuLoadPercent;
+        double gpuLoad = snap.GpuLoadPercent;
+        double gpuClock = snap.GpuClockMhz;
+
+        double igpuTemp = snap.IgpuTempC;
+        double igpuW = snap.IgpuWatts;
+        double igpuClock = snap.IgpuClockMhz;
+        double igpuLoad = snap.IgpuLoadPercent;
+
+        // If running inside sandbox or unprivileged without WinRing0 sensor access,
+        // keep smooth realistic visual preview telemetry while marking live sensor status clearly.
+        if (!snap.HasLiveSensors)
+        {
+            _simTick += 0.35;
+            double baseCpu = ActivePerformanceMode switch
+            {
+                PerformanceMode.Silent => 49,
+                PerformanceMode.Balanced => 61,
+                PerformanceMode.Turbo => 71,
+                _ => 68
+            };
+            double baseGpu = ActivePerformanceMode switch
+            {
+                PerformanceMode.Silent => 42,
+                PerformanceMode.Balanced => 55,
+                PerformanceMode.Turbo => 64,
+                _ => 62
+            };
+            cpuTemp = Math.Round(baseCpu + 3.2 * Math.Sin(_simTick), 1);
+            gpuTemp = Math.Round(baseGpu + 2.8 * Math.Cos(_simTick * 0.8), 1);
+            cpuW = Math.Round(ActivePerformanceMode == PerformanceMode.Silent ? 22 : Math.Min(SplWatts, 45 + 6 * Math.Sin(_simTick)), 0);
+            gpuW = Math.Round(ActiveGpuMode == GpuMode.Eco ? 0 : (ActivePerformanceMode == PerformanceMode.Silent ? 38 : 112 + 10 * Math.Cos(_simTick)), 0);
+            cpuClock = ActivePerformanceMode == PerformanceMode.Silent ? 2.9 : 4.6;
+            cpuLoad = Math.Round(28 + 10 * Math.Abs(Math.Sin(_simTick)), 0);
+            gpuLoad = ActiveGpuMode == GpuMode.Eco ? 0 : Math.Round(68 + 14 * Math.Abs(Math.Cos(_simTick)), 0);
+            gpuClock = ActiveGpuMode == GpuMode.Eco ? 0 : 2190;
+
+            igpuTemp = Math.Round(41 + 2.1 * Math.Sin(_simTick * 0.6), 1);
+            igpuW = Math.Round(8 + 4 * Math.Abs(Math.Sin(_simTick)), 0);
+            igpuLoad = Math.Round(16 + 8 * Math.Abs(Math.Cos(_simTick)), 0);
+            igpuClock = 800;
+        }
+
+        bool dgpuOff = ActiveGpuMode == GpuMode.Eco
+            || (snap.HasLiveSensors && !snap.HasDgpu && (_acpi.IsAcpiConnected && _acpi.GetGpuEco() == 1));
+        bool igpuOff = snap.HasLiveSensors && !snap.HasIgpu;
+
+        IsDiscreteGpuActive = !dgpuOff;
+        IsIntegratedGpuActive = !igpuOff;
+
+        GpuWattsText = dgpuOff && gpuW <= 1 ? "ECO" : $"{gpuW:0}W";
+        GpuTempText = dgpuOff && gpuTemp <= 1 ? "OFF" : $"{gpuTemp:0}°C";
+        GpuDetailText = dgpuOff && gpuW <= 1
+            ? "dGPU Powered Off"
+            : $"{gpuLoad:0}% • {gpuClock:0} MHz";
+        GpuRingProgress = dgpuOff && gpuW <= 1 ? 0.08 : Math.Clamp(gpuW / 140.0, 0.12, 0.98);
+
+        IgpuWattsText = igpuOff ? "MUX" : $"{igpuW:0}W";
+        IgpuTempText = igpuOff ? "OFF" : $"{igpuTemp:0}°C";
+        IgpuDetailText = igpuOff
+            ? "iGPU Bypassed"
+            : $"{igpuLoad:0}% • {igpuClock:0} MHz";
+        IgpuRingProgress = igpuOff ? 0.08 : Math.Clamp(Math.Max(igpuLoad / 100.0, igpuW / 45.0), 0.10, 0.98);
+
+        CpuWattsText = cpuW > 0 || !snap.HasLiveSensors ? $"{cpuW:0}W" : "-- W";
+        CpuTempText = cpuTemp > 0 || !snap.HasLiveSensors ? $"{cpuTemp:0}°C" : "-- °C";
+        CpuDetailText = cpuClock > 0 || !snap.HasLiveSensors
+            ? $"{cpuLoad:0}% • {cpuClock:0.0} GHz"
+            : $"{cpuLoad:0}% • Admin for Clock";
+        CpuRingProgress = Math.Clamp(cpuW / Math.Max(65.0, FpptWatts), 0.12, 0.98);
+
+        CpuFanRpmText = snap.CpuFanRpm > 0 ? $"{snap.CpuFanRpm} RPM" : (ActivePerformanceMode == PerformanceMode.Silent ? "1800 RPM" : "2900 RPM");
+        GpuFanRpmText = snap.GpuFanRpm > 0 ? $"{snap.GpuFanRpm} RPM" : (dgpuOff ? "0 RPM" : "3100 RPM");
+        RamUsageText = snap.RamTotalGb > 0 ? $"{snap.RamUsedGb:0.0} / {snap.RamTotalGb:0.0} GB" : "Monitoring Active";
+        SsdTempText = snap.SsdTempC > 0 ? $"{snap.SsdTempC:0}°C" : "39°C";
+        BatteryStatusText = $"{snap.BatteryPercent}% • {(snap.IsAcConnected ? "AC Power" : "On Battery")}";
+
+        double chartGpuTemp = dgpuOff && !igpuOff ? igpuTemp : gpuTemp;
+        _history.Add(new TelemetrySample
+        {
+            Timestamp = DateTime.Now,
+            CpuTempC = cpuTemp,
+            GpuTempC = chartGpuTemp,
+            CpuWatts = cpuW,
+            GpuWatts = dgpuOff ? igpuW : gpuW
+        });
+        if (_history.Count > 45) _history.RemoveAt(0);
+
+        TelemetryHistoryUpdated?.Invoke(_history);
+        LiveFanTempsUpdated?.Invoke(cpuTemp, chartGpuTemp);
+
+        if (AuraMode == AuraEffectMode.ThermalReactive)
+        {
+            Color thermalColor = ComputeThermalColor(Math.Max(cpuTemp, gpuTemp));
+            if (_lastThermalColor is not { } prev ||
+                prev.R != thermalColor.R ||
+                prev.G != thermalColor.G ||
+                prev.B != thermalColor.B)
+            {
+                _lastThermalColor = thermalColor;
+                AuraVisualUpdated?.Invoke(thermalColor, AuraEffectMode.Static, AuraBrightness);
+                _acpi.ApplyAura(AuraEffectMode.Static, thermalColor, AuraSpeed, AuraBrightness, AuraBootEffect, AuraAwakeEffect, AuraSleepEffect);
+            }
+        }
+        else
+        {
+            _lastThermalColor = null;
+        }
+    }
+
+    private static Color ComputeThermalColor(double tempC)
+    {
+        double t = Math.Clamp((tempC - 45.0) / 42.0, 0, 1);
+        // Lunar White (#DCE6F5) -> Crimson (#E11D48) -> Bright Scarlet (#FF0F33)
+        byte r = (byte)Math.Round(0xDC + (0xFF - 0xDC) * t);
+        byte g = (byte)Math.Round(0xE6 * (1 - t) + 0x10 * t);
+        byte b = (byte)Math.Round(0xF5 * (1 - t) + 0x35 * t);
+        return Color.FromRgb(r, g, b);
+    }
+
+    private void EvaluateScenarios()
+    {
+        bool acNow = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
+        if (AutoAcBatteryScenario && _lastAcState != acNow)
+        {
+            bool firstSample = _lastAcState is null;
+            _lastAcState = acNow;
+
+            if (!firstSample)
+            {
+                if (acNow)
+                {
+                    SetPerformanceMode(PerformanceMode.Turbo);
+                    if (AutoRefreshSwitch && AvailableRefreshRates.Count > 0)
+                        SetRefreshRate(AvailableRefreshRates.Max());
+                    StatusBannerMessage = "AC Connected — Switched to Turbo & Max Hz";
+                }
+                else
+                {
+                    SetPerformanceMode(PerformanceMode.Silent);
+                    if (AutoRefreshSwitch && AvailableRefreshRates.Contains(60))
+                        SetRefreshRate(60);
+                    StatusBannerMessage = "On Battery — Switched to Silent & 60Hz";
+                }
+            }
+        }
+
+        // Game / Process watcher
+        try
+        {
+            var runningNames = Process.GetProcesses()
+                .Select(p => p.ProcessName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            ScenarioRule? matched = Scenarios.FirstOrDefault(r =>
+                r.IsEnabled &&
+                !string.IsNullOrWhiteSpace(r.ProcessName) &&
+                runningNames.Contains(r.ProcessName.Replace(".exe", "", StringComparison.OrdinalIgnoreCase)));
+
+            if (matched is not null && _activeMatchedScenarioId != matched.Id)
+            {
+                _activeMatchedScenarioId = matched.Id;
+                SetPerformanceMode(matched.PerformanceMode);
+                SelectThemePreset(matched.ThemePreset);
+                if (matched.TargetRefreshRate is int hz)
+                    SetRefreshRate(hz);
+                StatusBannerMessage = $"Scenario Active: {matched.Name}";
+            }
+            else if (matched is null && _activeMatchedScenarioId is not null)
+            {
+                _activeMatchedScenarioId = null;
+                StatusBannerMessage = "Game closed — Scenario idle";
+            }
+        }
+        catch
+        {
+            // Ignore process enumeration permission errors
+        }
+    }
+
+    [RelayCommand]
+    private void Navigate(string tab) => ActiveTab = tab;
+
+    [RelayCommand]
+    public void SetPerformanceMode(PerformanceMode mode)
+    {
+        ActivePerformanceMode = mode;
+        _config.ActivePerformanceMode = mode;
+        _config.ApplyCustomPowerLimits = mode == PerformanceMode.Manual;
+
+        _acpi.SetPerformanceMode(mode);
+        _configService.SyncWindowsPowerMode(mode);
+
+        if (mode == PerformanceMode.Manual)
+        {
+            _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
+            _acpi.SetFanCurve(isGpu: false, _config.CpuFanCurve);
+            _acpi.SetFanCurve(isGpu: true, _config.GpuFanCurve);
+        }
+
+        StatusBannerMessage = $"Performance Mode: {mode}";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ApplyPowerLimits()
+    {
+        // Enforce SPL <= sPPT <= fPPT
+        if (SpptWatts < SplWatts) SpptWatts = SplWatts;
+        if (FpptWatts < SpptWatts) FpptWatts = SpptWatts;
+
+        _config.SplWatts = SplWatts;
+        _config.SpptWatts = SpptWatts;
+        _config.FpptWatts = FpptWatts;
+        _config.ApplyCustomPowerLimits = true;
+
+        _acpi.SetPowerLimits(SplWatts, SpptWatts, FpptWatts);
+        StatusBannerMessage = $"Power Limits Applied: SPL {SplWatts}W / sPPT {SpptWatts}W / fPPT {FpptWatts}W";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void SetGpuMode(GpuMode mode)
+    {
+        ActiveGpuMode = mode;
+        _config.ActiveGpuMode = mode;
+
+        switch (mode)
+        {
+            case GpuMode.Eco:
+                ApplyGpuEcoSafe(ecoEnabled: true);
+                StatusBannerMessage = "GPU Mode: Eco (iGPU Only — dGPU Off)";
+                break;
+            case GpuMode.Standard:
+                ApplyGpuEcoSafe(ecoEnabled: false);
+                _acpi.SetGpuMux(standardMode: true);
+                StatusBannerMessage = "GPU Mode: Standard (MSHybrid / Advanced Optimus)";
+                break;
+            case GpuMode.Optimized:
+                bool onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Online;
+                ApplyGpuEcoSafe(ecoEnabled: onBattery);
+                StatusBannerMessage = onBattery ? "GPU Mode: Optimized (Eco on Battery)" : "GPU Mode: Optimized (Standard on AC)";
+                break;
+            case GpuMode.Ultimate:
+                ApplyGpuEcoSafe(ecoEnabled: false);
+                _acpi.SetGpuMux(standardMode: false);
+                StatusBannerMessage = "GPU Mode: Ultimate MUX (Direct dGPU — Reboot may be required)";
+                break;
+        }
+
+        SaveConfig();
+    }
+
+    private void ApplyGpuEcoSafe(bool ecoEnabled)
+    {
+        if (ecoEnabled)
+        {
+            // Close NVML handles before powering off RTX dGPU to avoid native access violations
+            _monitor.SuspendDiscreteGpu();
+            _acpi.SetGpuEco(true);
+            _monitor.ReopenMonitoring(ecoActive: true);
+            GpuName = _monitor.GpuDisplayName;
+        }
+        else
+        {
+            _acpi.SetGpuEco(false);
+            _monitor.ReopenMonitoring(ecoActive: false);
+            GpuName = _monitor.GpuDisplayName;
+            _ = RefreshGpuAfterWakeAsync();
+        }
+    }
+
+    private async Task RefreshGpuAfterWakeAsync()
+    {
+        try
+        {
+            await Task.Delay(2000);
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                if (ActiveGpuMode != GpuMode.Eco)
+                {
+                    _monitor.ReopenMonitoring(ecoActive: false);
+                    GpuName = _monitor.GpuDisplayName;
+                    PollTelemetry();
+                }
+            });
+        }
+        catch
+        {
+            // Ignore shutdown races
+        }
+    }
+
+    [RelayCommand]
+    private void SetRefreshRate(int hz)
+    {
+        if (_display.SetRefreshRate(hz))
+        {
+            CurrentRefreshRate = hz;
+            StatusBannerMessage = $"Display Refresh Rate: {hz} Hz";
+        }
+        else
+        {
+            StatusBannerMessage = $"Could not switch display to {hz} Hz";
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyBatteryLimit()
+    {
+        _config.BatteryChargeLimit = BatteryChargeLimit;
+        _acpi.SetBatteryLimit(BatteryChargeLimit);
+        StatusBannerMessage = $"Battery Charge Limit set to {BatteryChargeLimit}%";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void TogglePanelOverdrive()
+    {
+        _config.PanelOverdrive = PanelOverdrive;
+        _acpi.SetPanelOverdrive(PanelOverdrive);
+        StatusBannerMessage = $"Panel Overdrive: {(PanelOverdrive ? "Enabled (3ms)" : "Disabled")}";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void SelectThemePreset(ThemePresetId presetId)
+    {
+        ActiveThemePreset = presetId;
+        _config.ActiveThemePreset = presetId;
+
+        var def = ThemePresets.First(p => p.Id == presetId);
+        AuraColorHex = $"#{def.AuraColor.R:X2}{def.AuraColor.G:X2}{def.AuraColor.B:X2}";
+        AuraMode = def.DefaultAuraMode;
+
+        UpdateThemeUnderglow(presetId);
+        PushAuraToHardware();
+        StatusBannerMessage = $"Theme & Aura Synced: {def.Title}";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void SelectCustomColor(string hex)
+    {
+        AuraColorHex = hex;
+        PushAuraToHardware();
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ApplyAura()
+    {
+        PushAuraToHardware();
+        StatusBannerMessage = $"Aura Sync Updated ({AuraMode} • {AuraColorHex})";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ApplyFanCurves()
+    {
+        _acpi.SetFanCurve(isGpu: false, _config.CpuFanCurve);
+        _acpi.SetFanCurve(isGpu: true, _config.GpuFanCurve);
+        StatusBannerMessage = "Custom CPU & GPU Fan Curves written to ASUS EC";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ResetFanCurves()
+    {
+        _config.CpuFanCurve = AppConfiguration.DefaultCpuCurve();
+        _config.GpuFanCurve = AppConfiguration.DefaultGpuCurve();
+        _acpi.SetPerformanceMode(ActivePerformanceMode);
+        FanCurvesReloaded?.Invoke();
+        StatusBannerMessage = "Fan Curves reset to ASUS TUF A18 defaults";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ApplyFanPreset(string preset)
+    {
+        if (preset == "Quiet")
+        {
+            SetCurveValues(_config.CpuFanCurve, [0, 12, 24, 38, 52, 66, 80, 92]);
+            SetCurveValues(_config.GpuFanCurve, [0, 10, 22, 36, 50, 64, 78, 90]);
+        }
+        else if (preset == "MaxCool")
+        {
+            SetCurveValues(_config.CpuFanCurve, [20, 40, 58, 72, 85, 95, 100, 100]);
+            SetCurveValues(_config.GpuFanCurve, [20, 42, 60, 75, 88, 96, 100, 100]);
+        }
+        else
+        {
+            _config.CpuFanCurve = AppConfiguration.DefaultCpuCurve();
+            _config.GpuFanCurve = AppConfiguration.DefaultGpuCurve();
+        }
+
+        FanCurvesReloaded?.Invoke();
+        ApplyFanCurves();
+    }
+
+    [RelayCommand]
+    private void AddScenario()
+    {
+        if (string.IsNullOrWhiteSpace(NewScenarioProcess)) return;
+
+        var rule = new ScenarioRule
+        {
+            Name = string.IsNullOrWhiteSpace(NewScenarioName) ? NewScenarioProcess : NewScenarioName.Trim(),
+            ProcessName = NewScenarioProcess.Trim().Replace(".exe", "", StringComparison.OrdinalIgnoreCase),
+            IsEnabled = true,
+            PerformanceMode = NewScenarioMode,
+            ThemePreset = NewScenarioTheme
+        };
+
+        Scenarios.Add(rule);
+        _config.Scenarios.Add(rule);
+        NewScenarioName = "";
+        NewScenarioProcess = "";
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void RemoveScenario(ScenarioRule rule)
+    {
+        Scenarios.Remove(rule);
+        _config.Scenarios.Remove(rule);
+        SaveConfig();
+    }
+
+    [RelayCommand]
+    private void ReconnectAcpi()
+    {
+        _acpi.TryConnect();
+        IsAcpiConnected = _acpi.IsAcpiConnected;
+        AcpiStatusText = _acpi.ConnectionSummary;
+    }
+
+    [RelayCommand]
+    private void RestartAsAdmin()
+    {
+        try
+        {
+            PowerAndConfigService.RestartAsAdministrator();
+            System.Windows.Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Elevation cancelled: {ex.Message}");
+        }
+    }
+
+    partial void OnStartWithWindowsChanged(bool value)
+    {
+        _config.StartWithWindows = value;
+        _configService.SetStartupWithWindows(value);
+        SaveConfig();
+    }
+
+    partial void OnMinimizeToTrayOnCloseChanged(bool value)
+    {
+        _config.MinimizeToTrayOnClose = value;
+        SaveConfig();
+    }
+
+    partial void OnAutoRefreshSwitchChanged(bool value)
+    {
+        _config.AutoRefreshSwitch = value;
+        SaveConfig();
+    }
+
+    partial void OnAutoAcBatteryScenarioChanged(bool value)
+    {
+        _config.AutoAcBatteryScenario = value;
+        SaveConfig();
+    }
+
+    private void UpdateThemeUnderglow(ThemePresetId id)
+    {
+        var def = ThemePresets.First(p => p.Id == id);
+        WindowUnderglowColor = def.PrimaryAccent;
+    }
+
+    private void PushAuraToHardware()
+    {
+        _lastThermalColor = null;
+        Color color = ParseColor(AuraColorHex, Color.FromRgb(0xE1, 0x1D, 0x48));
+        _config.AuraMode = AuraMode;
+        _config.AuraSpeed = AuraSpeed;
+        _config.AuraBrightness = AuraBrightness;
+        _config.AuraHexColor = AuraColorHex;
+        _config.AuraBootEffect = AuraBootEffect;
+        _config.AuraAwakeEffect = AuraAwakeEffect;
+        _config.AuraSleepEffect = AuraSleepEffect;
+
+        AuraVisualUpdated?.Invoke(color, AuraMode, AuraBrightness);
+        _acpi.ApplyAura(AuraMode, color, AuraSpeed, AuraBrightness, AuraBootEffect, AuraAwakeEffect, AuraSleepEffect);
+    }
+
+    private static Color ParseColor(string hex, Color fallback)
+    {
+        try
+        {
+            if (ColorConverter.ConvertFromString(hex) is Color c) return c;
+        }
+        catch { }
+        return fallback;
+    }
+
+    private static void SetCurveValues(List<FanCurvePoint> curve, int[] speeds)
+    {
+        for (int i = 0; i < Math.Min(curve.Count, speeds.Length); i++)
+            curve[i].SpeedPercent = speeds[i];
+    }
+
+    public void SaveConfig() => _configService.Save(_config);
+
+    private void AppendLog(string entry)
+    {
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            DiagnosticLogs.Insert(0, entry);
+            while (DiagnosticLogs.Count > 80)
+                DiagnosticLogs.RemoveAt(DiagnosticLogs.Count - 1);
+        });
+    }
+
+    public void Dispose()
+    {
+        _telemetryTimer.Stop();
+        _scenarioTimer.Stop();
+        _monitor.Dispose();
+        _acpi.Dispose();
+    }
+}

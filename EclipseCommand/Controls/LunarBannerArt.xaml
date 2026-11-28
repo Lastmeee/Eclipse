@@ -1,0 +1,64 @@
+<UserControl x:Class="EclipseCommand.Controls.LunarBannerArt"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsHitTestVisible="False"
+             ClipToBounds="True">
+    <Grid>
+        <!-- Soft Night Sky Atmospheric Radial Glow behind the Full Moon -->
+        <Ellipse Width="340" Height="220" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-52,0,0">
+            <Ellipse.Fill>
+                <RadialGradientBrush>
+                    <GradientStop Color="#44DCE6F5" Offset="0" />
+                    <GradientStop Color="#1CE2E8F0" Offset="0.45" />
+                    <GradientStop Color="#000C0E13" Offset="1" />
+                </RadialGradientBrush>
+            </Ellipse.Fill>
+        </Ellipse>
+
+        <!-- Full Silver Moon -->
+        <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-6,0,0">
+            <Ellipse>
+                <Ellipse.Fill>
+                    <RadialGradientBrush GradientOrigin="0.38,0.35" Center="0.5,0.5" RadiusX="0.55" RadiusY="0.55">
+                        <GradientStop Color="#FFFFFF" Offset="0" />
+                        <GradientStop Color="#E5EBF5" Offset="0.55" />
+                        <GradientStop Color="#9BA6BA" Offset="0.92" />
+                        <GradientStop Color="#5E687A" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.Effect>
+                    <DropShadowEffect Color="#D8E2F3" BlurRadius="26" ShadowDepth="0" Opacity="0.65" />
+                </Ellipse.Effect>
+            </Ellipse>
+            <!-- Subtle Lunar Maria (Crater Shading) -->
+            <Path Fill="#245B667A" Data="M 32,26 C 45,20 62,25 68,38 C 72,47 64,56 54,54 C 42,52 28,42 32,26 Z" />
+            <Path Fill="#1E4D576B" Data="M 65,64 C 78,60 92,70 88,82 C 84,94 64,92 58,82 C 53,73 57,67 65,64 Z" />
+            <Path Fill="#18475166" Data="M 24,58 C 32,56 41,65 39,75 C 37,83 25,84 20,76 C 16,69 18,60 24,58 Z" />
+        </Grid>
+
+        <!-- Symmetrical Gnarled Black Bonsai Branches Silhouetted Over Moon -->
+        <Canvas Width="980" Height="112" HorizontalAlignment="Center" VerticalAlignment="Top">
+            <!-- Left Branch Silhouette -->
+            <Path Fill="#07080B" Data="M 40,112 C 95,88 155,74 220,70 C 275,67 330,72 390,54 C 418,45 445,35 470,32 C 455,40 434,48 412,56 C 428,53 446,48 462,46 C 443,53 420,58 395,63 C 350,72 308,82 260,86 C 215,90 165,98 120,112 Z" />
+            <Path Fill="#07080B" Data="M 185,74 C 198,52 216,35 245,24 C 228,38 214,50 205,70 Z" />
+            <Path Fill="#07080B" Data="M 275,70 C 292,48 320,30 356,18 C 335,32 315,46 298,66 Z" />
+            <Path Fill="#07080B" Data="M 332,62 C 348,44 374,28 408,22 C 384,34 364,45 348,60 Z" />
+
+            <!-- Right Branch Silhouette -->
+            <Path Fill="#07080B" Data="M 940,112 C 885,88 825,74 760,70 C 705,67 650,72 590,54 C 562,45 535,35 510,32 C 525,40 546,48 568,56 C 552,53 534,48 518,46 C 537,53 560,58 585,63 C 630,72 672,82 720,86 C 765,90 815,98 860,112 Z" />
+            <Path Fill="#07080B" Data="M 795,74 C 782,52 764,35 735,24 C 752,38 766,50 775,70 Z" />
+            <Path Fill="#07080B" Data="M 705,70 C 688,48 660,30 624,18 C 645,32 665,46 682,66 Z" />
+            <Path Fill="#07080B" Data="M 648,62 C 632,44 606,28 572,22 C 596,34 616,45 632,60 Z" />
+        </Canvas>
+
+        <!-- Bottom Gradient Fade into Obsidian Header -->
+        <Rectangle VerticalAlignment="Bottom" Height="42">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#000C0E13" Offset="0" />
+                    <GradientStop Color="#EE0C0E13" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+    </Grid>
+</UserControl>

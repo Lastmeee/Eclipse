@@ -1,0 +1,1417 @@
+<Window x:Class="EclipseCommand.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EclipseCommand.Controls"
+        xmlns:models="clr-namespace:EclipseCommand.Models"
+        Title="Eclipse Command — ASUS TUF Gaming A18"
+        Width="1220"
+        Height="825"
+        MinWidth="1040"
+        MinHeight="680"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{StaticResource LunarWhiteBrush}"
+        FontFamily="Segoe UI">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      CornerRadius="16"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="6"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <x:Array x:Key="ScenarioPerformanceModes" Type="{x:Type models:PerformanceMode}">
+            <models:PerformanceMode>Silent</models:PerformanceMode>
+            <models:PerformanceMode>Balanced</models:PerformanceMode>
+            <models:PerformanceMode>Turbo</models:PerformanceMode>
+            <models:PerformanceMode>Manual</models:PerformanceMode>
+        </x:Array>
+
+        <x:Array x:Key="ScenarioThemePresets" Type="{x:Type models:ThemePresetId}">
+            <models:ThemePresetId>BloodMoon</models:ThemePresetId>
+            <models:ThemePresetId>SumiMist</models:ThemePresetId>
+            <models:ThemePresetId>CrimsonField</models:ThemePresetId>
+        </x:Array>
+
+        <Style x:Key="EclipseTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#141822" />
+            <Setter Property="Foreground" Value="#EEF2F9" />
+            <Setter Property="CaretBrush" Value="#FB3758" />
+            <Setter Property="SelectionBrush" Value="#66E11D48" />
+            <Setter Property="BorderBrush" Value="#2D3446" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#E11D48" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EclipseComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#DCE2EE" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}"
+                                CornerRadius="5"
+                                Margin="2,1">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#242A3A" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3AE11D48" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EclipseComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="#141822" />
+            <Setter Property="Foreground" Value="#EEF2F9" />
+            <Setter Property="BorderBrush" Value="#2D3446" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource EclipseComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton"
+                                          Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Border"
+                                                Background="#141822"
+                                                BorderBrush="#2D3446"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1"
+                                                      Data="M 0,0 L 4,4 L 8,0"
+                                                      Stroke="#949CAD"
+                                                      StrokeThickness="1.5"
+                                                      VerticalAlignment="Center"
+                                                      Margin="8,0,0,0" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Border" Property="BorderBrush" Value="#48526A" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="11,7,28,7"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left" />
+                            <Popup x:Name="Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Fade">
+                                <Border MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="220"
+                                        Margin="0,4,0,0"
+                                        Background="#131722"
+                                        BorderBrush="#353D52"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="3">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#949CAD" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#EEF2F9" />
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="SwatchButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Swatch"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="#44FFFFFF"
+                                BorderThickness="1.5"
+                                CornerRadius="14">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#000000" BlurRadius="6" ShadowDepth="0" Opacity="0.5" />
+                            </Border.Effect>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Swatch" Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter TargetName="Swatch" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sleek Dark Eclipse ScrollBar -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Width" Value="6" />
+                    <Setter Property="MinWidth" Value="6" />
+                    <Setter Property="Margin" Value="4,2,0,2" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Border CornerRadius="3" Background="#161A24" />
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" IsTabStop="False" />
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Cursor="Hand">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E11D48" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FB3758" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" IsTabStop="False" />
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="6" />
+                    <Setter Property="MinHeight" Value="6" />
+                    <Setter Property="Margin" Value="2,4,2,0" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Border CornerRadius="3" Background="#161A24" />
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" IsTabStop="False" />
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Cursor="Hand">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E11D48" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FB3758" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" IsTabStop="False" />
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <!-- Outer Padding for Dynamic Window Underglow -->
+    <Grid x:Name="RootShellGrid" Margin="14">
+        <!-- Dynamic Window Underglow Halo -->
+        <Border CornerRadius="16" Background="#0C0E13" IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect Color="{Binding WindowUnderglowColor}"
+                                  BlurRadius="28"
+                                  ShadowDepth="0"
+                                  Opacity="0.48" />
+            </Border.Effect>
+        </Border>
+
+        <!-- Main Window Surface -->
+        <Border x:Name="MainSurfaceBorder"
+                CornerRadius="16"
+                Background="{StaticResource BgObsidianBrush}"
+                BorderThickness="1"
+                ClipToBounds="True">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#3B4254" Offset="0" />
+                    <GradientStop Color="#222633" Offset="0.55" />
+                    <GradientStop Color="{Binding WindowUnderglowColor}" Offset="1" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Atmospheric Lunar Banner Art spanning Header -->
+                <controls:LunarBannerArt Grid.Row="0"
+                                         Height="122"
+                                         VerticalAlignment="Top"
+                                         Opacity="0.92" />
+
+                <!-- Subtle Theme Accent Top Line -->
+                <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.8">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="{Binding WindowUnderglowColor}" Offset="0.5" />
+                            <GradientStop Color="#00000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <!-- HEADER: Brand + Top Capsule Navigation + Window Controls -->
+                <Border Grid.Row="0"
+                        Background="Transparent"
+                        MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown"
+                        Padding="20,14,16,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Row 0: Titlebar + Window Chrome Buttons -->
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <Border.Background>
+                                        <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
+                                    </Border.Background>
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="{Binding WindowUnderglowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
+                                    </Border.Effect>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="ECLIPSE COMMAND"
+                                               Foreground="#F8FAFC"
+                                               FontSize="13.5"
+                                               FontWeight="Bold" />
+                                    <TextBlock Foreground="#8E98AB" FontSize="11">
+                                        <Run Text="{Binding SystemModelName, Mode=OneWay}" />
+                                        <Run Text=" • " />
+                                        <Run Text="{Binding CpuName, Mode=OneWay}" />
+                                        <Run Text=" • " />
+                                        <Run Text="{Binding GpuName, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Button Style="{StaticResource ChromeIconButtonStyle}"
+                                        ToolTip="Minimize"
+                                        Click="OnMinimizeClick">
+                                    <Path Data="M 0,4 L 10,4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" />
+                                </Button>
+                                <Button Style="{StaticResource ChromeIconButtonStyle}"
+                                        ToolTip="Maximize / Restore"
+                                        Margin="2,0"
+                                        Click="OnMaximizeRestoreClick">
+                                    <Path Data="M 0,0 L 9,0 L 9,9 L 0,9 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" />
+                                </Button>
+                                <Button Style="{StaticResource ChromeIconButtonStyle}"
+                                        ToolTip="Close"
+                                        Click="OnCloseClick">
+                                    <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Row 1: Top Capsule Navigation -->
+                        <Border Grid.Row="1"
+                                Margin="0,14,0,0"
+                                HorizontalAlignment="Center"
+                                Background="#B810131A"
+                                BorderBrush="#2C3242"
+                                BorderThickness="1"
+                                CornerRadius="22"
+                                Padding="5">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Content="Overview"
+                                             GroupName="MainNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             IsChecked="{Binding ActiveTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Overview, Mode=TwoWay}" />
+                                <RadioButton Content="Performance / Fans"
+                                             GroupName="MainNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             Margin="4,0,0,0"
+                                             IsChecked="{Binding ActiveTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Performance, Mode=TwoWay}" />
+                                <RadioButton Content="Aura &amp; Themes"
+                                             GroupName="MainNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             Margin="4,0,0,0"
+                                             IsChecked="{Binding ActiveTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Aura, Mode=TwoWay}" />
+                                <RadioButton Content="Scenarios &amp; System"
+                                             GroupName="MainNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             Margin="4,0,0,0"
+                                             IsChecked="{Binding ActiveTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Scenarios, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- MAIN CONTENT TABS -->
+                <Grid Grid.Row="1" Margin="20,6,20,14">
+
+                    <!-- ==================== TAB 1: OVERVIEW ==================== -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding ActiveTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Overview}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Row 0: 3 Telemetry Rings (dGPU, iGPU, CPU) + Live Thermal Chart -->
+                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Discrete GPU (RTX) Telemetry Ring -->
+                                <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Padding="12" Margin="0,0,10,0">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <Viewbox Width="182" Height="182">
+                                            <controls:TelemetryRing Title="dGPU"
+                                                                    PrimaryValue="{Binding GpuWattsText}"
+                                                                    SecondaryValue="{Binding GpuTempText}"
+                                                                    DetailValue="{Binding GpuDetailText}"
+                                                                    Progress="{Binding GpuRingProgress}"
+                                                                    AccentColor="#EEF2F9" />
+                                        </Viewbox>
+                                        <TextBlock Text="{Binding GpuName}"
+                                                   Foreground="#8C96AA"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="182"
+                                                   Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Integrated GPU (AMD Radeon) Telemetry Ring -->
+                                <Border Grid.Column="1" Style="{StaticResource EclipseCardStyle}" Padding="12" Margin="0,0,10,0">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <Viewbox Width="182" Height="182">
+                                            <controls:TelemetryRing Title="iGPU"
+                                                                    PrimaryValue="{Binding IgpuWattsText}"
+                                                                    SecondaryValue="{Binding IgpuTempText}"
+                                                                    DetailValue="{Binding IgpuDetailText}"
+                                                                    Progress="{Binding IgpuRingProgress}"
+                                                                    AccentColor="#38BDF8" />
+                                        </Viewbox>
+                                        <TextBlock Text="{Binding IgpuName}"
+                                                   Foreground="#8C96AA"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="182"
+                                                   Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- CPU Telemetry Ring -->
+                                <Border Grid.Column="2" Style="{StaticResource EclipseCardStyle}" Padding="12" Margin="0,0,10,0">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <Viewbox Width="182" Height="182">
+                                            <controls:TelemetryRing Title="CPU"
+                                                                    PrimaryValue="{Binding CpuWattsText}"
+                                                                    SecondaryValue="{Binding CpuTempText}"
+                                                                    DetailValue="{Binding CpuDetailText}"
+                                                                    Progress="{Binding CpuRingProgress}"
+                                                                    AccentColor="{Binding WindowUnderglowColor}" />
+                                        </Viewbox>
+                                        <TextBlock Text="{Binding CpuName}"
+                                                   Foreground="#8C96AA"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="182"
+                                                   Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Thermal History Chart -->
+                                <Border Grid.Column="3" Style="{StaticResource EclipseCardStyle}" Padding="16">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="THERMAL TELEMETRY" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                                <TextBlock Text="CPU &amp; GPU Core History (25°C – 100°C)" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <Border Width="10" Height="3" Background="#E11D48" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="CPU" Foreground="#CBD5E1" FontSize="11.5" Margin="0,0,12,0" />
+                                                <Border Width="10" Height="3" Background="#EBF0FA" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="GPU" Foreground="#CBD5E1" FontSize="11.5" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <controls:ThermalChart x:Name="ThermalChartControl"
+                                                               Grid.Row="1"
+                                                               MinHeight="152" />
+
+                                        <TextBlock Grid.Row="2"
+                                                   Margin="0,8,0,0"
+                                                   FontSize="11"
+                                                   Foreground="#7E889D">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Sensor Source: Preview Telemetry (Run elevated for full EC/WinRing0 readout)" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasLiveSensors}" Value="True">
+                                                            <Setter Property="Text" Value="Sensor Source: Live Hardware Sensors (LibreHardwareMonitor + ASUS EC)" />
+                                                            <Setter Property="Foreground" Value="#A7F3D0" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <!-- Row 1: Vital Stats Strip (RPM / RAM / SSD / Battery) -->
+                            <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,0,12">
+                                <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="CPU FAN" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding CpuFanRpmText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="GPU FAN" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding GpuFanRpmText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="MEMORY (RAM)" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding RamUsageText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="NVME SSD" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding SsdTempText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12">
+                                    <StackPanel>
+                                        <TextBlock Text="BATTERY" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding BatteryStatusText}" Foreground="#EEF2F9" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <!-- Row 2: Quick Switches (Performance / GPU / Display / Battery Limit) -->
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left Column: Performance Mode & GPU Mode -->
+                                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                    <Border Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="PERFORMANCE PROFILE" Style="{StaticResource SectionLabelStyle}" />
+                                            <UniformGrid Columns="4">
+                                                <RadioButton Content="Silent"
+                                                             GroupName="PerfMode"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetPerformanceModeCommand}"
+                                                             CommandParameter="{x:Static models:PerformanceMode.Silent}"
+                                                             IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Silent, Mode=OneWay}" />
+                                                <RadioButton Content="Balanced"
+                                                             GroupName="PerfMode"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetPerformanceModeCommand}"
+                                                             CommandParameter="{x:Static models:PerformanceMode.Balanced}"
+                                                             IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Balanced, Mode=OneWay}" />
+                                                <RadioButton Content="Turbo"
+                                                             GroupName="PerfMode"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetPerformanceModeCommand}"
+                                                             CommandParameter="{x:Static models:PerformanceMode.Turbo}"
+                                                             IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Turbo, Mode=OneWay}" />
+                                                <RadioButton Content="Manual"
+                                                             GroupName="PerfMode"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Command="{Binding SetPerformanceModeCommand}"
+                                                             CommandParameter="{x:Static models:PerformanceMode.Manual}"
+                                                             IsChecked="{Binding ActivePerformanceMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Manual, Mode=OneWay}" />
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource EclipseCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="GPU &amp; MUX MODE" Style="{StaticResource SectionLabelStyle}" />
+                                            <UniformGrid Columns="4">
+                                                <RadioButton Content="Eco"
+                                                             GroupName="GpuModeGroup"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetGpuModeCommand}"
+                                                             CommandParameter="{x:Static models:GpuMode.Eco}"
+                                                             IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Eco, Mode=OneWay}" />
+                                                <RadioButton Content="Standard"
+                                                             GroupName="GpuModeGroup"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetGpuModeCommand}"
+                                                             CommandParameter="{x:Static models:GpuMode.Standard}"
+                                                             IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Standard, Mode=OneWay}" />
+                                                <RadioButton Content="Optimized"
+                                                             GroupName="GpuModeGroup"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Margin="0,0,6,0"
+                                                             Command="{Binding SetGpuModeCommand}"
+                                                             CommandParameter="{x:Static models:GpuMode.Optimized}"
+                                                             IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Optimized, Mode=OneWay}" />
+                                                <RadioButton Content="Ultimate"
+                                                             GroupName="GpuModeGroup"
+                                                             Style="{StaticResource SegmentedRadioStyle}"
+                                                             Command="{Binding SetGpuModeCommand}"
+                                                             CommandParameter="{x:Static models:GpuMode.Ultimate}"
+                                                             IsChecked="{Binding ActiveGpuMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Ultimate, Mode=OneWay}" />
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Right Column: Display Hz + Panel Overdrive & Battery Charge Limit -->
+                                <StackPanel Grid.Column="1">
+                                    <Border Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,10">
+                                                <TextBlock Text="DISPLAY REFRESH &amp; OVERDRIVE" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                                                <CheckBox Content="Panel Overdrive (3ms)"
+                                                          HorizontalAlignment="Right"
+                                                          Style="{StaticResource EclipseToggleStyle}"
+                                                          IsChecked="{Binding PanelOverdrive, Mode=TwoWay}"
+                                                          Command="{Binding TogglePanelOverdriveCommand}" />
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding AvailableRefreshRates}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <RadioButton GroupName="RefreshRateGroup"
+                                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                                     Margin="0,0,8,4"
+                                                                     MinWidth="82"
+                                                                     Content="{Binding StringFormat={}{0} Hz}"
+                                                                     Command="{Binding DataContext.SetRefreshRateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                     CommandParameter="{Binding}">
+                                                            <RadioButton.IsChecked>
+                                                                <MultiBinding Converter="{StaticResource EqualsMulti}" Mode="OneWay">
+                                                                    <Binding />
+                                                                    <Binding Path="DataContext.CurrentRefreshRate" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                                </MultiBinding>
+                                                            </RadioButton.IsChecked>
+                                                        </RadioButton>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource EclipseCardStyle}">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,6">
+                                                <TextBlock Text="BATTERY CHARGE LIMIT" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding BatteryChargeLimit, StringFormat={}{0}%}"
+                                                           HorizontalAlignment="Right"
+                                                           Foreground="#EEF2F9"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold" />
+                                            </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Slider Grid.Column="0"
+                                                        Style="{StaticResource EclipseSliderStyle}"
+                                                        Minimum="40"
+                                                        Maximum="100"
+                                                        TickFrequency="5"
+                                                        Value="{Binding BatteryChargeLimit, Mode=TwoWay}"
+                                                        PreviewMouseLeftButtonUp="OnBatterySliderMouseUp"
+                                                        Margin="0,0,12,0" />
+                                                <Button Grid.Column="1"
+                                                        Content="Apply Limit"
+                                                        Style="{StaticResource EclipsePillButtonStyle}"
+                                                        Command="{Binding ApplyBatteryLimitCommand}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- ==================== TAB 2: PERFORMANCE / FANS ==================== -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding ActiveTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Performance}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Power Limits (SPL / sPPT / fPPT) -->
+                            <Border Grid.Row="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="RYZEN CPU POWER LIMITS (TDP)" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                            <TextBlock Text="Manual Sustained (SPL), Slow Boost (sPPT) &amp; Fast Boost (fPPT)" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Content="Apply Power Limits"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                Command="{Binding ApplyPowerLimitsCommand}" />
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- SPL -->
+                                        <Border Grid.Column="0" Background="#10131A" BorderBrush="#242937" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,8">
+                                                    <TextBlock Text="SPL (Sustained)" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding SplWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                </Grid>
+                                                <Slider Style="{StaticResource EclipseSliderStyle}"
+                                                        Minimum="15"
+                                                        Maximum="130"
+                                                        Value="{Binding SplWatts, Mode=TwoWay}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- sPPT -->
+                                        <Border Grid.Column="1" Background="#10131A" BorderBrush="#242937" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,8">
+                                                    <TextBlock Text="sPPT (2 min Boost)" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding SpptWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                </Grid>
+                                                <Slider Style="{StaticResource EclipseSliderStyle}"
+                                                        Minimum="15"
+                                                        Maximum="145"
+                                                        Value="{Binding SpptWatts, Mode=TwoWay}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- fPPT -->
+                                        <Border Grid.Column="2" Background="#10131A" BorderBrush="#242937" BorderThickness="1" CornerRadius="10" Padding="14">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,8">
+                                                    <TextBlock Text="fPPT (Peak Boost)" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding FpptWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                </Grid>
+                                                <Slider Style="{StaticResource EclipseSliderStyle}"
+                                                        Minimum="15"
+                                                        Maximum="160"
+                                                        Value="{Binding FpptWatts, Mode=TwoWay}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Fan Presets + Apply/Reset Actions Bar -->
+                            <Border Grid.Row="1" Style="{StaticResource EclipseCardStyle}" Padding="16,12" Margin="0,0,0,14">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="FAN CURVE PRESETS" Style="{StaticResource SectionLabelStyle}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                                        <Button Content="Quiet"
+                                                Style="{StaticResource EclipsePillButtonStyle}"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding ApplyFanPresetCommand}"
+                                                CommandParameter="Quiet" />
+                                        <Button Content="Default"
+                                                Style="{StaticResource EclipsePillButtonStyle}"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding ApplyFanPresetCommand}"
+                                                CommandParameter="Default" />
+                                        <Button Content="MaxCool"
+                                                Style="{StaticResource EclipsePillButtonStyle}"
+                                                Command="{Binding ApplyFanPresetCommand}"
+                                                CommandParameter="MaxCool" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="Reset Curves"
+                                                Style="{StaticResource EclipsePillButtonStyle}"
+                                                Margin="0,0,10,0"
+                                                Command="{Binding ResetFanCurvesCommand}" />
+                                        <Button Content="Apply Fan Curves"
+                                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                Command="{Binding ApplyFanCurvesCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Two FanCurveEditors (CPU & GPU) -->
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="CPU THERMAL CURVE" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                                <TextBlock Text="CPU Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding CpuTempText}" Foreground="#FB7185" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding CpuFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <controls:FanCurveEditor x:Name="CpuFanEditor"
+                                                                 Height="250"
+                                                                 AccentColor="{Binding WindowUnderglowColor}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Style="{StaticResource EclipseCardStyle}">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="GPU THERMAL CURVE" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                                <TextBlock Text="GPU Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding GpuTempText}" Foreground="#E2E8F0" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding GpuFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <controls:FanCurveEditor x:Name="GpuFanEditor"
+                                                                 Height="250"
+                                                                 AccentColor="#DCE6F5" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- ==================== TAB 3: AURA & THEMES ==================== -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding ActiveTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Aura}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Live TUF A18 Keyboard Preview -->
+                            <Border Grid.Row="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="AURA RGB KEYBOARD VISUALIZER" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                            <TextBlock Text="ASUS TUF Gaming A18 — Live Sync Preview" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Content="Apply Aura"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                Command="{Binding ApplyAuraCommand}" />
+                                    </Grid>
+                                    <controls:TufKeyboardControl x:Name="KeyboardPreview" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Theme Presets (BloodMoon / SumiMist / CrimsonField) -->
+                            <Border Grid.Row="1" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="ECLIPSE THEME PRESETS" Style="{StaticResource SectionLabelStyle}" />
+                                    <UniformGrid Columns="3">
+                                        <RadioButton GroupName="ThemePresetGroup"
+                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                     Margin="0,0,10,0"
+                                                     Padding="14,12"
+                                                     Command="{Binding SelectThemePresetCommand}"
+                                                     CommandParameter="{x:Static models:ThemePresetId.BloodMoon}"
+                                                     IsChecked="{Binding ActiveThemePreset, Converter={StaticResource EnumEqualsBool}, ConverterParameter=BloodMoon, Mode=OneWay}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="14" Height="14" Fill="#E11D48" Margin="0,0,10,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="Blood Moon" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="Crimson Eclipse" Foreground="#949CAD" FontSize="11" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </RadioButton>
+
+                                        <RadioButton GroupName="ThemePresetGroup"
+                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                     Margin="0,0,10,0"
+                                                     Padding="14,12"
+                                                     Command="{Binding SelectThemePresetCommand}"
+                                                     CommandParameter="{x:Static models:ThemePresetId.SumiMist}"
+                                                     IsChecked="{Binding ActiveThemePreset, Converter={StaticResource EnumEqualsBool}, ConverterParameter=SumiMist, Mode=OneWay}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="14" Height="14" Fill="#E2E8F0" Margin="0,0,10,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="Sumi-e Mist" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="Silver Lunar Ink" Foreground="#949CAD" FontSize="11" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </RadioButton>
+
+                                        <RadioButton GroupName="ThemePresetGroup"
+                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                     Padding="14,12"
+                                                     Command="{Binding SelectThemePresetCommand}"
+                                                     CommandParameter="{x:Static models:ThemePresetId.CrimsonField}"
+                                                     IsChecked="{Binding ActiveThemePreset, Converter={StaticResource EnumEqualsBool}, ConverterParameter=CrimsonField, Mode=OneWay}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="14" Height="14" Fill="#DC143C" Margin="0,0,10,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="Crimson Field" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="Scarlet Horizon" Foreground="#949CAD" FontSize="11" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Aura Mode / Speed / Brightness / Color Palette / Power Flags -->
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left: Lighting Mode, Speed, Brightness -->
+                                <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
+                                    <StackPanel>
+                                        <TextBlock Text="LIGHTING EFFECT MODE" Style="{StaticResource SectionLabelStyle}" />
+                                        <WrapPanel Margin="0,0,0,14">
+                                            <RadioButton Content="Static"
+                                                         GroupName="AuraModeGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,8"
+                                                         IsChecked="{Binding AuraMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Static, Mode=TwoWay}" />
+                                            <RadioButton Content="Breathing"
+                                                         GroupName="AuraModeGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,8"
+                                                         IsChecked="{Binding AuraMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Breathing, Mode=TwoWay}" />
+                                            <RadioButton Content="Color Cycle"
+                                                         GroupName="AuraModeGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,8"
+                                                         IsChecked="{Binding AuraMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=ColorCycle, Mode=TwoWay}" />
+                                            <RadioButton Content="Strobing"
+                                                         GroupName="AuraModeGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,8"
+                                                         IsChecked="{Binding AuraMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Strobing, Mode=TwoWay}" />
+                                            <RadioButton Content="Thermal Reactive"
+                                                         GroupName="AuraModeGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,0,8"
+                                                         IsChecked="{Binding AuraMode, Converter={StaticResource EnumEqualsBool}, ConverterParameter=ThermalReactive, Mode=TwoWay}" />
+                                        </WrapPanel>
+
+                                        <TextBlock Text="ANIMATION SPEED" Style="{StaticResource SectionLabelStyle}" />
+                                        <UniformGrid Columns="3" Margin="0,0,0,14">
+                                            <RadioButton Content="Slow"
+                                                         GroupName="AuraSpeedGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,0"
+                                                         IsChecked="{Binding AuraSpeed, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Slow, Mode=TwoWay}" />
+                                            <RadioButton Content="Medium"
+                                                         GroupName="AuraSpeedGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,0"
+                                                         IsChecked="{Binding AuraSpeed, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Medium, Mode=TwoWay}" />
+                                            <RadioButton Content="Fast"
+                                                         GroupName="AuraSpeedGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         IsChecked="{Binding AuraSpeed, Converter={StaticResource EnumEqualsBool}, ConverterParameter=Fast, Mode=TwoWay}" />
+                                        </UniformGrid>
+
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="BRIGHTNESS LEVEL (0 – 3)" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding AuraBrightness, StringFormat={}{0} / 3}"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="#EEF2F9"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold" />
+                                        </Grid>
+                                        <Slider Style="{StaticResource EclipseSliderStyle}"
+                                                Minimum="0"
+                                                Maximum="3"
+                                                TickFrequency="1"
+                                                Value="{Binding AuraBrightness, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Right: Palette + HEX Color + Power State Flags -->
+                                <Border Grid.Column="1" Style="{StaticResource EclipseCardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="COLOR PALETTE &amp; HEX" Style="{StaticResource SectionLabelStyle}" />
+                                        <WrapPanel Margin="0,0,0,12">
+                                            <Button Background="#E11D48" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#E11D48" ToolTip="Crimson (#E11D48)" />
+                                            <Button Background="#FF1744" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#FF1744" ToolTip="Scarlet (#FF1744)" />
+                                            <Button Background="#DCE6F5" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#DCE6F5" ToolTip="Lunar Silver (#DCE6F5)" />
+                                            <Button Background="#38BDF8" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#38BDF8" ToolTip="Ice Cyan (#38BDF8)" />
+                                            <Button Background="#8B5CF6" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#8B5CF6" ToolTip="Eclipse Violet (#8B5CF6)" />
+                                            <Button Background="#10B981" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#10B981" ToolTip="Emerald (#10B981)" />
+                                            <Button Background="#F59E0B" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#F59E0B" ToolTip="Amber (#F59E0B)" />
+                                        </WrapPanel>
+
+                                        <Grid Margin="0,0,0,16">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0"
+                                                     Style="{StaticResource EclipseTextBoxStyle}"
+                                                     Text="{Binding AuraColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                                     Margin="0,0,10,0" />
+                                            <Button Grid.Column="1"
+                                                    Content="Apply Aura"
+                                                    Style="{StaticResource EclipsePillButtonStyle}"
+                                                    Command="{Binding ApplyAuraCommand}" />
+                                        </Grid>
+
+                                        <TextBlock Text="POWER STATE ZONES" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Content="Boot Lighting Effect"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  Margin="0,0,0,10"
+                                                  IsChecked="{Binding AuraBootEffect, Mode=TwoWay}" />
+                                        <CheckBox Content="Awake Lighting Effect"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  Margin="0,0,0,10"
+                                                  IsChecked="{Binding AuraAwakeEffect, Mode=TwoWay}" />
+                                        <CheckBox Content="Sleep Breathing Effect"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  IsChecked="{Binding AuraSleepEffect, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- ==================== TAB 4: SCENARIOS & SYSTEM ==================== -->
+                    <Grid Visibility="{Binding ActiveTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Scenarios}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.25*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Game Scenarios List + Add Scenario Form -->
+                        <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                                    <TextBlock Text="GAME &amp; APP SCENARIO PROFILES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                    <TextBlock Text="Auto-switch Performance &amp; Theme when process runs" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <!-- Add Scenario Form -->
+                                <Border Grid.Row="1"
+                                        Background="#10131A"
+                                        BorderBrush="#252B3B"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="12"
+                                        Margin="0,0,0,12">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
+                                            <TextBlock Text="Profile Name" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBox Style="{StaticResource EclipseTextBoxStyle}"
+                                                     Text="{Binding NewScenarioName, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                                            <TextBlock Text="Process Name (e.g. cs2)" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBox Style="{StaticResource EclipseTextBoxStyle}"
+                                                     Text="{Binding NewScenarioProcess, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0">
+                                            <TextBlock Text="Performance Mode" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
+                                                      ItemsSource="{StaticResource ScenarioPerformanceModes}"
+                                                      SelectedItem="{Binding NewScenarioMode, Mode=TwoWay}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,8,0">
+                                            <TextBlock Text="Theme Preset" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
+                                                      ItemsSource="{StaticResource ScenarioThemePresets}"
+                                                      SelectedItem="{Binding NewScenarioTheme, Mode=TwoWay}" />
+                                        </StackPanel>
+
+                                        <Button Grid.Row="1" Grid.Column="2"
+                                                Content="Add Rule"
+                                                VerticalAlignment="Bottom"
+                                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                Command="{Binding AddScenarioCommand}" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Scenarios List -->
+                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Scenarios}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#10131A"
+                                                        BorderBrush="#242937"
+                                                        BorderThickness="1"
+                                                        CornerRadius="10"
+                                                        Padding="12,10"
+                                                        Margin="0,0,0,8">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <CheckBox Grid.Column="0"
+                                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                                  IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                  VerticalAlignment="Center"
+                                                                  Margin="0,0,4,0" />
+
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" Foreground="#EEF2F9" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding ProcessName, StringFormat={}{0}.exe}" Foreground="#8C96AA" FontSize="11.5" />
+                                                        </StackPanel>
+
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
+                                                            <Border Background="#1D2230" BorderBrush="#31394E" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                                                                <TextBlock Text="{Binding PerformanceMode}" Foreground="#CBD5E1" FontSize="11" FontWeight="Medium" />
+                                                            </Border>
+                                                            <Border Background="#2AE11D48" BorderBrush="#66E11D48" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="#FDA4AF" FontSize="11" FontWeight="Medium" />
+                                                            </Border>
+                                                        </StackPanel>
+
+                                                        <Button Grid.Column="3"
+                                                                Content="✕"
+                                                                Style="{StaticResource ChromeIconButtonStyle}"
+                                                                ToolTip="Remove Scenario"
+                                                                Command="{Binding DataContext.RemoveScenarioCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+
+                        <!-- Right: Automation Toggles + Diagnostic Logs -->
+                        <Grid Grid.Column="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <!-- System & Automation Toggles -->
+                            <Border Grid.Row="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="AUTOMATION &amp; SYSTEM BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,12" />
+                                    <CheckBox Content="Auto AC / Battery Profile (Turbo on AC, Silent on Battery)"
+                                              Style="{StaticResource EclipseToggleStyle}"
+                                              Margin="0,0,0,10"
+                                              IsChecked="{Binding AutoAcBatteryScenario, Mode=TwoWay}" />
+                                    <CheckBox Content="Auto Display Refresh Rate (Max Hz on AC, 60 Hz on Battery)"
+                                              Style="{StaticResource EclipseToggleStyle}"
+                                              Margin="0,0,0,10"
+                                              IsChecked="{Binding AutoRefreshSwitch, Mode=TwoWay}" />
+                                    <CheckBox Content="Start Eclipse Command with Windows (Minimized)"
+                                              Style="{StaticResource EclipseToggleStyle}"
+                                              Margin="0,0,0,10"
+                                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                                    <CheckBox Content="Minimize to System Tray on Close"
+                                              Style="{StaticResource EclipseToggleStyle}"
+                                              IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Diagnostic Logs -->
+                            <Border Grid.Row="1" Style="{StaticResource EclipseCardStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Text="DIAGNOSTIC LOGS (ATKACPI / HID / SENSORS)" Style="{StaticResource SectionLabelStyle}" />
+
+                                    <Border Grid.Row="1"
+                                            Background="#0A0C10"
+                                            BorderBrush="#222736"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="8">
+                                        <ListBox ItemsSource="{Binding DiagnosticLogs}"
+                                                 Background="Transparent"
+                                                 BorderThickness="0"
+                                                 Foreground="#A7B3C9"
+                                                 FontFamily="Consolas"
+                                                 FontSize="11"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem">
+                                                    <Setter Property="Padding" Value="4,2" />
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Setter Property="BorderThickness" Value="0" />
+                                                    <Setter Property="Focusable" Value="False" />
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                        </ListBox>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- BOTTOM STATUS BAR -->
+                <Border Grid.Row="2"
+                        Background="#0E1118"
+                        BorderBrush="#222735"
+                        BorderThickness="0,1,0,0"
+                        Padding="20,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Status Banner Message -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Margin="0,0,9,0">
+                                <Ellipse.Fill>
+                                    <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <TextBlock Text="{Binding StatusBannerMessage}"
+                                       Foreground="#D8DFEC"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <!-- ACPI + Admin Badges & Action Buttons -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- ATKACPI Connection Indicator -->
+                            <Border Background="#161B26" BorderBrush="#2A3142" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,7,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#FB7185" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAcpiConnected}" Value="True">
+                                                        <Setter Property="Fill" Value="#34D399" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding AcpiStatusText}" Foreground="#CBD5E1" FontSize="11.5" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Admin Status Indicator -->
+                            <Border Background="#161B26" BorderBrush="#2A3142" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,10,0">
+                                <TextBlock FontSize="11.5">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="Standard User" />
+                                            <Setter Property="Foreground" Value="#FBBF24" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAdmin}" Value="True">
+                                                    <Setter Property="Text" Value="Administrator" />
+                                                    <Setter Property="Foreground" Value="#6EE7B7" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+
+                            <Button Content="Reconnect ACPI"
+                                    Style="{StaticResource EclipsePillButtonStyle}"
+                                    Padding="12,5"
+                                    FontSize="11.5"
+                                    Margin="0,0,8,0"
+                                    Command="{Binding ReconnectAcpiCommand}" />
+
+                            <Button Content="Restart as Admin"
+                                    Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                    Padding="12,5"
+                                    FontSize="11.5"
+                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
+                                    Command="{Binding RestartAsAdminCommand}"
+                                    Click="OnRestartAsAdminClick" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
