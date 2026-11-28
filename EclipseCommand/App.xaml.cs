@@ -17,8 +17,8 @@ public partial class App : System.Windows.Application
             _singleInstanceMutex = null;
 
             System.Windows.MessageBox.Show(
-                "Eclipse Command is already running in the background or system tray.",
-                "Eclipse Command",
+                "Eclipse is already running in the background or system tray.",
+                "Eclipse",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             Shutdown();

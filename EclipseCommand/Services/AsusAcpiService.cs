@@ -541,7 +541,7 @@ public sealed class AsusAcpiService : IDisposable
     public string BuildDiagnosticsReport(string systemModel, string cpuName, string dgpuName, string igpuName, IEnumerable<string> recentLogs)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("=== Eclipse Command Hardware Diagnostics ===");
+        sb.AppendLine("=== Eclipse Hardware Diagnostics ===");
         sb.AppendLine($"Timestamp: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"Model: {systemModel}");
         sb.AppendLine($"CPU: {cpuName} ({Capabilities.CpuVendor})");
@@ -707,7 +707,7 @@ public sealed class AsusAcpiService : IDisposable
         if (now - prev < 350) return;
         Interlocked.Exchange(ref _lastArmouryKeyTick, now);
 
-        Log($"Armoury Crate key intercepted ({source}) — bringing Eclipse Command to front.");
+        Log($"Armoury Crate key intercepted ({source}) — bringing Eclipse to front.");
         ArmouryKeyPressed?.Invoke();
     }
 

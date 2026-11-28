@@ -61,7 +61,7 @@
                                     <DropShadowEffect Color="{Binding WindowUnderglowColor}" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
                                 </Border.Effect>
                             </Border>
-                            <TextBlock Text="ECLIPSE COMMAND"
+                            <TextBlock Text="ECLIPSE"
                                        Foreground="#F8FAFC"
                                        FontSize="12"
                                        FontWeight="Bold" />
@@ -213,7 +213,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button Grid.Column="0"
-                                Content="Open Eclipse Command"
+                                Content="Open Eclipse"
                                 Style="{StaticResource CrimsonPrimaryButtonStyle}"
                                 Padding="10,7"
                                 FontSize="12"

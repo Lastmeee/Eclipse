@@ -242,7 +242,7 @@ public partial class MainWindow : Window
 
         _trayIcon = new Forms.NotifyIcon
         {
-            Text = "Eclipse Command — ASUS TUF A18",
+            Text = "Eclipse",
             Icon = _trayBitmapIcon,
             Visible = true
         };

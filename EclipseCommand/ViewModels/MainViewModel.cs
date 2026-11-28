@@ -152,7 +152,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // Theme Accent Colors (dynamic with Blood Moon / Sumi-e Mist / Crimson Field)
     [ObservableProperty] private Color _windowUnderglowColor = Color.FromRgb(0xE1, 0x1D, 0x48);
-    [ObservableProperty] private string _statusBannerMessage = "Synchronized with ASUS TUF A18";
+    [ObservableProperty] private string _statusBannerMessage = "Synchronized with ASUS Hardware";
 
     public ObservableCollection<int> AvailableRefreshRates { get; } = new();
     public ObservableCollection<ScenarioRule> Scenarios { get; } = new();
