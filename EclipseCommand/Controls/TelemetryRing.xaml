@@ -5,7 +5,7 @@
     <Grid>
         <Canvas x:Name="RingCanvas" Width="216" Height="216">
             <!-- Outer ambient glow -->
-            <Ellipse x:Name="AmbientAura" Width="190" Height="190" Canvas.Left="13" Canvas.Top="13" Opacity="0.22">
+            <Ellipse x:Name="AmbientAura" Width="190" Height="190" Canvas.Left="13" Canvas.Top="13" Opacity="0.34">
                 <Ellipse.Effect>
                     <BlurEffect Radius="22" />
                 </Ellipse.Effect>
@@ -21,9 +21,9 @@
                      Stroke="#1D222E" StrokeThickness="1" />
 
             <!-- Glowing Progress Arc -->
-            <Path x:Name="ProgressArcGlow" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55">
+            <Path x:Name="ProgressArcGlow" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.78">
                 <Path.Effect>
-                    <BlurEffect Radius="10" />
+                    <BlurEffect Radius="11" />
                 </Path.Effect>
             </Path>
             <Path x:Name="ProgressArc" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />

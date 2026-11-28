@@ -41,8 +41,8 @@
         <Style x:Key="EclipseTextBoxStyle" TargetType="TextBox">
             <Setter Property="Background" Value="#141822" />
             <Setter Property="Foreground" Value="#EEF2F9" />
-            <Setter Property="CaretBrush" Value="#FB3758" />
-            <Setter Property="SelectionBrush" Value="#66E11D48" />
+            <Setter Property="CaretBrush" Value="#FF2442" />
+            <Setter Property="SelectionBrush" Value="#77F20D2F" />
             <Setter Property="BorderBrush" Value="#2D3446" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="10,7" />
@@ -62,7 +62,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsFocused" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#E11D48" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#F20D2F" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -91,7 +91,7 @@
                                 <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3AE11D48" />
+                                <Setter TargetName="Bd" Property="Background" Value="#52F20D2F" />
                                 <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -243,10 +243,10 @@
                                                         <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E11D48" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E60B2C" />
                                                             </Trigger>
                                                             <Trigger Property="IsDragging" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FB3758" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FF2442" />
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -282,10 +282,10 @@
                                                         <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E11D48" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E60B2C" />
                                                             </Trigger>
                                                             <Trigger Property="IsDragging" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FB3758" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FF2442" />
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -311,9 +311,9 @@
         <Border CornerRadius="16" Background="#0C0E13" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect Color="{Binding WindowUnderglowColor}"
-                                  BlurRadius="28"
+                                  BlurRadius="30"
                                   ShadowDepth="0"
-                                  Opacity="0.48" />
+                                  Opacity="0.62" />
             </Border.Effect>
         </Border>
 
@@ -326,7 +326,7 @@
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#3B4254" Offset="0" />
-                    <GradientStop Color="#222633" Offset="0.55" />
+                    <GradientStop Color="#2B161F" Offset="0.55" />
                     <GradientStop Color="{Binding WindowUnderglowColor}" Offset="1" />
                 </LinearGradientBrush>
             </Border.BorderBrush>
@@ -345,7 +345,7 @@
                                          Opacity="0.92" />
 
                 <!-- Subtle Theme Accent Top Line -->
-                <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.8">
+                <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.92">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                             <GradientStop Color="#00000000" Offset="0" />
@@ -552,7 +552,7 @@
                                                 <TextBlock Text="CPU &amp; GPU Core History (25°C – 100°C)" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                                <Border Width="10" Height="3" Background="#E11D48" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <Border Width="10" Height="3" Background="#FF1A3C" VerticalAlignment="Center" Margin="0,0,5,0" />
                                                 <TextBlock Text="CPU" Foreground="#CBD5E1" FontSize="11.5" Margin="0,0,12,0" />
                                                 <Border Width="10" Height="3" Background="#EBF0FA" VerticalAlignment="Center" Margin="0,0,5,0" />
                                                 <TextBlock Text="GPU" Foreground="#CBD5E1" FontSize="11.5" />
@@ -907,7 +907,7 @@
                                                 <TextBlock Text="CPU Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding CpuTempText}" Foreground="#FB7185" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding CpuTempText}" Foreground="#FF4757" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
                                                 <TextBlock Text="{Binding CpuFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
                                             </StackPanel>
                                         </Grid>
@@ -1007,7 +1007,7 @@
                                                      CommandParameter="{x:Static models:ThemePresetId.BloodMoon}"
                                                      IsChecked="{Binding ActiveThemePreset, Converter={StaticResource EnumEqualsBool}, ConverterParameter=BloodMoon, Mode=OneWay}">
                                             <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="14" Height="14" Fill="#E11D48" Margin="0,0,10,0" />
+                                                <Ellipse Width="14" Height="14" Fill="#F20D2F" Margin="0,0,10,0" />
                                                 <StackPanel>
                                                     <TextBlock Text="Blood Moon" FontWeight="SemiBold" FontSize="13" />
                                                     <TextBlock Text="Crimson Eclipse" Foreground="#949CAD" FontSize="11" />
@@ -1038,7 +1038,7 @@
                                                      CommandParameter="{x:Static models:ThemePresetId.CrimsonField}"
                                                      IsChecked="{Binding ActiveThemePreset, Converter={StaticResource EnumEqualsBool}, ConverterParameter=CrimsonField, Mode=OneWay}">
                                             <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="14" Height="14" Fill="#DC143C" Margin="0,0,10,0" />
+                                                <Ellipse Width="14" Height="14" Fill="#E60023" Margin="0,0,10,0" />
                                                 <StackPanel>
                                                     <TextBlock Text="Crimson Field" FontWeight="SemiBold" FontSize="13" />
                                                     <TextBlock Text="Scarlet Horizon" Foreground="#949CAD" FontSize="11" />
@@ -1127,7 +1127,7 @@
                                     <StackPanel>
                                         <TextBlock Text="COLOR PALETTE &amp; HEX" Style="{StaticResource SectionLabelStyle}" />
                                         <WrapPanel Margin="0,0,0,12">
-                                            <Button Background="#E11D48" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#E11D48" ToolTip="Crimson (#E11D48)" />
+                                            <Button Background="#F20D2F" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#F20D2F" ToolTip="Vivid Crimson (#F20D2F)" />
                                             <Button Background="#FF1744" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#FF1744" ToolTip="Scarlet (#FF1744)" />
                                             <Button Background="#DCE6F5" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#DCE6F5" ToolTip="Lunar Silver (#DCE6F5)" />
                                             <Button Background="#38BDF8" Style="{StaticResource SwatchButtonStyle}" Command="{Binding SelectCustomColorCommand}" CommandParameter="#38BDF8" ToolTip="Ice Cyan (#38BDF8)" />
@@ -1277,8 +1277,8 @@
                                                             <Border Background="#1D2230" BorderBrush="#31394E" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
                                                                 <TextBlock Text="{Binding PerformanceMode}" Foreground="#CBD5E1" FontSize="11" FontWeight="Medium" />
                                                             </Border>
-                                                            <Border Background="#2AE11D48" BorderBrush="#66E11D48" BorderThickness="1" CornerRadius="6" Padding="8,3">
-                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="#FDA4AF" FontSize="11" FontWeight="Medium" />
+                                                            <Border Background="#48F20D2F" BorderBrush="#AAFF1F3D" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="#FF7588" FontSize="11" FontWeight="Medium" />
                                                             </Border>
                                                         </StackPanel>
 
@@ -1407,7 +1407,7 @@
                                     <Ellipse Width="8" Height="8" Margin="0,0,7,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="#FB7185" />
+                                                <Setter Property="Fill" Value="#FF2E4C" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsAcpiConnected}" Value="True">
                                                         <Setter Property="Fill" Value="#34D399" />

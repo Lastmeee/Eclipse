@@ -33,9 +33,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Id = ThemePresetId.BloodMoon,
             Title = "Blood Moon",
             Subtitle = "Crimson Eclipse",
-            PrimaryAccent = Color.FromRgb(0xE1, 0x1D, 0x48),
-            SecondaryAccent = Color.FromRgb(0xF8, 0x71, 0x71),
-            AuraColor = Color.FromRgb(0xE1, 0x1D, 0x48),
+            PrimaryAccent = Color.FromRgb(0xF2, 0x0D, 0x2F),
+            SecondaryAccent = Color.FromRgb(0xFF, 0x47, 0x57),
+            AuraColor = Color.FromRgb(0xF2, 0x0D, 0x2F),
             DefaultAuraMode = AuraEffectMode.Static
         },
         new ThemePresetDefinition
@@ -53,9 +53,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Id = ThemePresetId.CrimsonField,
             Title = "Crimson Field",
             Subtitle = "Scarlet Horizon",
-            PrimaryAccent = Color.FromRgb(0xDC, 0x14, 0x3C),
-            SecondaryAccent = Color.FromRgb(0xBE, 0x12, 0x3C),
-            AuraColor = Color.FromRgb(0xFF, 0x17, 0x44),
+            PrimaryAccent = Color.FromRgb(0xE6, 0x00, 0x23),
+            SecondaryAccent = Color.FromRgb(0xFF, 0x2E, 0x4C),
+            AuraColor = Color.FromRgb(0xFF, 0x14, 0x34),
             DefaultAuraMode = AuraEffectMode.Breathing
         }
     ];
@@ -140,7 +140,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private AuraEffectMode _auraMode;
     [ObservableProperty] private AuraSpeed _auraSpeed;
     [ObservableProperty] private int _auraBrightness;
-    [ObservableProperty] private string _auraColorHex = "#E11D48";
+    [ObservableProperty] private string _auraColorHex = "#F20D2F";
     [ObservableProperty] private bool _auraBootEffect;
     [ObservableProperty] private bool _auraAwakeEffect;
     [ObservableProperty] private bool _auraSleepEffect;
@@ -152,7 +152,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private ThemePresetId _newScenarioTheme = ThemePresetId.BloodMoon;
 
     // Theme Accent Colors (dynamic with Blood Moon / Sumi-e Mist / Crimson Field)
-    [ObservableProperty] private Color _windowUnderglowColor = Color.FromRgb(0xE1, 0x1D, 0x48);
+    [ObservableProperty] private Color _windowUnderglowColor = Color.FromRgb(0xF2, 0x0D, 0x2F);
     [ObservableProperty] private string _statusBannerMessage = "Synchronized with ASUS Hardware";
 
     public ObservableCollection<int> AvailableRefreshRates { get; } = new();
@@ -420,10 +420,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private static Color ComputeThermalColor(double tempC)
     {
         double t = Math.Clamp((tempC - 45.0) / 42.0, 0, 1);
-        // Lunar White (#DCE6F5) -> Crimson (#E11D48) -> Bright Scarlet (#FF0F33)
+        // Lunar White (#DCE6F5) -> Crimson (#F20D2F) -> Bright Scarlet (#FF0A2A)
         byte r = (byte)Math.Round(0xDC + (0xFF - 0xDC) * t);
-        byte g = (byte)Math.Round(0xE6 * (1 - t) + 0x10 * t);
-        byte b = (byte)Math.Round(0xF5 * (1 - t) + 0x35 * t);
+        byte g = (byte)Math.Round(0xE6 * (1 - t) + 0x0C * t);
+        byte b = (byte)Math.Round(0xF5 * (1 - t) + 0x2A * t);
         return Color.FromRgb(r, g, b);
     }
 
@@ -885,7 +885,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void PushAuraToHardware()
     {
         _lastThermalColor = null;
-        Color color = ParseColor(AuraColorHex, Color.FromRgb(0xE1, 0x1D, 0x48));
+        Color color = ParseColor(AuraColorHex, Color.FromRgb(0xF2, 0x0D, 0x2F));
         _config.AuraMode = AuraMode;
         _config.AuraSpeed = AuraSpeed;
         _config.AuraBrightness = AuraBrightness;

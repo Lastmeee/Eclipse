@@ -115,7 +115,7 @@ public partial class TelemetryRing : UserControl
             {
                 bool major = i % 6 == 0;
                 line.Stroke = new SolidColorBrush(Color.FromArgb(
-                    (byte)(major ? 140 : 65),
+                    (byte)(major ? 185 : 85),
                     AccentColor.R, AccentColor.G, AccentColor.B));
             }
         }

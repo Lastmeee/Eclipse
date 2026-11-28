@@ -1,16 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Core Palette: Midnight Obsidian + Lunar Silver + Crimson Poppy -->
+    <!-- Core Palette: Midnight Obsidian + Lunar Silver + Saturated Crimson -->
     <Color x:Key="BgObsidianColor">#0C0E13</Color>
     <Color x:Key="BgCardColor">#12151C</Color>
     <Color x:Key="BgCardElevatedColor">#171B24</Color>
     <Color x:Key="BorderSubtleColor">#262B38</Color>
     <Color x:Key="LunarWhiteColor">#EEF2F9</Color>
     <Color x:Key="LunarMutedColor">#949CAD</Color>
-    <Color x:Key="CrimsonColor">#E11D48</Color>
-    <Color x:Key="CrimsonBrightColor">#FB3758</Color>
-    <Color x:Key="CrimsonDeepColor">#7F112A</Color>
+    <Color x:Key="CrimsonColor">#F20D2F</Color>
+    <Color x:Key="CrimsonBrightColor">#FF2442</Color>
+    <Color x:Key="CrimsonDeepColor">#99051C</Color>
 
     <SolidColorBrush x:Key="BgObsidianBrush" Color="{StaticResource BgObsidianColor}" />
     <SolidColorBrush x:Key="BgCardBrush" Color="{StaticResource BgCardColor}" />
@@ -29,8 +29,8 @@
 
     <LinearGradientBrush x:Key="CardBorderBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#383F52" Offset="0" />
-        <GradientStop Color="#1F232E" Offset="0.5" />
-        <GradientStop Color="#3A222B" Offset="1" />
+        <GradientStop Color="#212430" Offset="0.52" />
+        <GradientStop Color="#6E1123" Offset="1" />
     </LinearGradientBrush>
 
     <!-- Tactical Card Container Style -->
@@ -53,9 +53,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid>
-                        <Border x:Name="OuterGlow" CornerRadius="18" Opacity="0" Background="#24E11D48">
+                        <Border x:Name="OuterGlow" CornerRadius="18" Opacity="0" Background="#4AF20D2F">
                             <Border.Effect>
-                                <BlurEffect Radius="10" />
+                                <BlurEffect Radius="12" />
                             </Border.Effect>
                         </Border>
                         <Border x:Name="Pill"
@@ -63,7 +63,7 @@
                                 Padding="{TemplateBinding Padding}"
                                 Background="Transparent"
                                 BorderBrush="Transparent"
-                                BorderThickness="1.2">
+                                BorderThickness="1.3">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
@@ -73,21 +73,21 @@
                             <Setter Property="Foreground" Value="#EEF2F9" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="OuterGlow" Property="Opacity" Value="0.75" />
+                            <Setter TargetName="OuterGlow" Property="Opacity" Value="0.92" />
                             <Setter TargetName="Pill" Property="Background">
                                 <Setter.Value>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#2AE11D48" Offset="0" />
-                                        <GradientStop Color="#18FFFFFF" Offset="1" />
+                                        <GradientStop Color="#66F20D2F" Offset="0" />
+                                        <GradientStop Color="#2AD60827" Offset="1" />
                                     </LinearGradientBrush>
                                 </Setter.Value>
                             </Setter>
                             <Setter TargetName="Pill" Property="BorderBrush">
                                 <Setter.Value>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#F87171" Offset="0" />
-                                        <GradientStop Color="#E11D48" Offset="0.55" />
-                                        <GradientStop Color="#CBD5E1" Offset="1" />
+                                        <GradientStop Color="#FF3B54" Offset="0" />
+                                        <GradientStop Color="#F20D2F" Offset="0.6" />
+                                        <GradientStop Color="#FF6B7D" Offset="1" />
                                     </LinearGradientBrush>
                                 </Setter.Value>
                             </Setter>
@@ -127,8 +127,8 @@
                             <Setter TargetName="Root" Property="BorderBrush" Value="#525C75" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="#2AE11D48" />
-                            <Setter TargetName="Root" Property="BorderBrush" Value="#E11D48" />
+                            <Setter TargetName="Root" Property="Background" Value="#52F20D2F" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="#FF2442" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -136,20 +136,59 @@
         </Setter>
     </Style>
 
-    <Style x:Key="CrimsonPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource EclipsePillButtonStyle}">
+    <Style x:Key="CrimsonPrimaryButtonStyle" TargetType="Button">
         <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="#FF4D62" />
         <Setter Property="Background">
             <Setter.Value>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#C8163E" Offset="0" />
-                    <GradientStop Color="#E11D48" Offset="1" />
+                    <GradientStop Color="#C40624" Offset="0" />
+                    <GradientStop Color="#F20D2F" Offset="1" />
                 </LinearGradientBrush>
             </Setter.Value>
         </Setter>
-        <Setter Property="BorderBrush" Value="#FB7185" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8"
+                            Padding="{TemplateBinding Padding}">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#F20D2F" BlurRadius="12" ShadowDepth="0" Opacity="0.45" />
+                        </Border.Effect>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background">
+                                <Setter.Value>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#DE092A" Offset="0" />
+                                        <GradientStop Color="#FF2442" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter TargetName="Root" Property="BorderBrush" Value="#FF7588" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="#A8041E" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="#FF3B54" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
-    <!-- Tactical Power Limit Slider (Matches Mockup 3 SPL / SPPT / FPPT) -->
+    <!-- Tactical Power Limit Slider (Saturated Crimson Fill & Glow Thumb) -->
     <Style x:Key="EclipseSliderStyle" TargetType="Slider">
         <Setter Property="Height" Value="22" />
         <Setter Property="IsSnapToTickEnabled" Value="True" />
@@ -167,9 +206,9 @@
                                             <Border Height="4" CornerRadius="2">
                                                 <Border.Background>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#881337" Offset="0" />
-                                                        <GradientStop Color="#E11D48" Offset="0.65" />
-                                                        <GradientStop Color="#F4F6FA" Offset="1" />
+                                                        <GradientStop Color="#7D0417" Offset="0" />
+                                                        <GradientStop Color="#E60A2B" Offset="0.6" />
+                                                        <GradientStop Color="#FF2E4C" Offset="1" />
                                                     </LinearGradientBrush>
                                                 </Border.Background>
                                             </Border>
@@ -190,13 +229,13 @@
                                 <Thumb Cursor="Hand">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Grid Width="16" Height="16">
-                                                <Ellipse Fill="#55E11D48" Width="16" Height="16">
+                                            <Grid Width="18" Height="18">
+                                                <Ellipse Fill="#99FF1A3A" Width="18" Height="18">
                                                     <Ellipse.Effect>
-                                                        <BlurEffect Radius="4" />
+                                                        <BlurEffect Radius="5" />
                                                     </Ellipse.Effect>
                                                 </Ellipse>
-                                                <Ellipse Width="12" Height="12" Fill="#EEF2F9" Stroke="#E11D48" StrokeThickness="2" />
+                                                <Ellipse Width="12" Height="12" Fill="#FFFFFF" Stroke="#FF1F3D" StrokeThickness="2.2" />
                                             </Grid>
                                         </ControlTemplate>
                                     </Thumb.Template>
@@ -228,8 +267,8 @@
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="#60E11D48" />
-                            <Setter TargetName="Track" Property="BorderBrush" Value="#FB7185" />
+                            <Setter TargetName="Track" Property="Background" Value="#BA0925" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="#FF3B54" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                             <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF" />
                         </Trigger>
@@ -295,12 +334,12 @@
                             <Setter TargetName="Root" Property="Background">
                                 <Setter.Value>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#38E11D48" Offset="0" />
-                                        <GradientStop Color="#1CE11D48" Offset="1" />
+                                        <GradientStop Color="#66F20D2F" Offset="0" />
+                                        <GradientStop Color="#38D60827" Offset="1" />
                                     </LinearGradientBrush>
                                 </Setter.Value>
                             </Setter>
-                            <Setter TargetName="Root" Property="BorderBrush" Value="#E11D48" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="#FF2442" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>

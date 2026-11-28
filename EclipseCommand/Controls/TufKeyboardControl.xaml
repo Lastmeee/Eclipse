@@ -8,9 +8,9 @@
             CornerRadius="10"
             Padding="10">
         <Grid>
-            <Rectangle x:Name="UnderGlow" RadiusX="8" RadiusY="8" Opacity="0.22">
+            <Rectangle x:Name="UnderGlow" RadiusX="8" RadiusY="8" Opacity="0.32">
                 <Rectangle.Effect>
-                    <BlurEffect Radius="18" />
+                    <BlurEffect Radius="20" />
                 </Rectangle.Effect>
             </Rectangle>
             <Canvas x:Name="KeysCanvas" Height="116" Width="476" HorizontalAlignment="Center" VerticalAlignment="Center" />

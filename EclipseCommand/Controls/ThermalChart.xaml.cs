@@ -82,7 +82,7 @@ public partial class ThermalChart : UserControl
         }
 
         DrawSmoothSeries(gpuPts, h, Color.FromRgb(0xEB, 0xF0, 0xFA), Color.FromArgb(46, 226, 232, 240));
-        DrawSmoothSeries(cpuPts, h, Color.FromRgb(0xE1, 0x1D, 0x48), Color.FromArgb(52, 225, 29, 72));
+        DrawSmoothSeries(cpuPts, h, Color.FromRgb(0xFF, 0x1A, 0x3C), Color.FromArgb(95, 242, 13, 47));
     }
 
     private void DrawSmoothSeries(List<Point> pts, double height, Color strokeColor, Color fillTop)
@@ -101,13 +101,13 @@ public partial class ThermalChart : UserControl
         {
             Data = lineGeo,
             Stroke = new SolidColorBrush(strokeColor),
-            StrokeThickness = 2.2,
+            StrokeThickness = 2.5,
             Effect = new DropShadowEffect
             {
                 Color = strokeColor,
-                BlurRadius = 8,
+                BlurRadius = 10,
                 ShadowDepth = 0,
-                Opacity = 0.65
+                Opacity = 0.82
             }
         };
         SeriesCanvas.Children.Add(strokePath);

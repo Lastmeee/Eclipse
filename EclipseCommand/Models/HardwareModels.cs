@@ -185,7 +185,7 @@ public sealed class AppConfiguration
     public AuraEffectMode AuraMode { get; set; } = AuraEffectMode.Static;
     public AuraSpeed AuraSpeed { get; set; } = AuraSpeed.Medium;
     public int AuraBrightness { get; set; } = 3; // 0..3
-    public string AuraHexColor { get; set; } = "#E11D48";
+    public string AuraHexColor { get; set; } = "#F20D2F";
     public bool AuraBootEffect { get; set; } = true;
     public bool AuraAwakeEffect { get; set; } = true;
     public bool AuraSleepEffect { get; set; } = false;

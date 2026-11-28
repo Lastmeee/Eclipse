@@ -22,7 +22,7 @@ public partial class TufKeyboardControl : UserControl
     private readonly List<(Border Box, TextBlock Label, bool IsWasd)> _keyVisuals = new();
     private readonly DispatcherTimer _animTimer;
 
-    private Color _baseColor = Color.FromRgb(0xE1, 0x1D, 0x48);
+    private Color _baseColor = Color.FromRgb(0xF2, 0x0D, 0x2F);
     private AuraEffectMode _effectMode = AuraEffectMode.Static;
     private int _brightness = 3;
     private double _phase;
@@ -90,11 +90,11 @@ public partial class TufKeyboardControl : UserControl
 
     private void RenderKeys(Color color, double intensity)
     {
-        byte glowAlpha = (byte)Math.Clamp(intensity * 210, 0, 230);
-        byte fillAlpha = (byte)Math.Clamp(intensity * 55, 10, 75);
+        byte glowAlpha = (byte)Math.Clamp(intensity * 235, 0, 245);
+        byte fillAlpha = (byte)Math.Clamp(intensity * 78, 14, 96);
 
         var borderColor = Color.FromArgb(glowAlpha, color.R, color.G, color.B);
-        var wasdFill = Color.FromArgb((byte)Math.Clamp(intensity * 95, 18, 120), color.R, color.G, color.B);
+        var wasdFill = Color.FromArgb((byte)Math.Clamp(intensity * 130, 22, 148), color.R, color.G, color.B);
         var keyFill = Color.FromArgb(fillAlpha, color.R, color.G, color.B);
 
         UnderGlow.Fill = new SolidColorBrush(Color.FromArgb((byte)(glowAlpha / 2), color.R, color.G, color.B));

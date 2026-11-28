@@ -12,7 +12,7 @@ public partial class FanCurveEditor : UserControl
 {
     public static readonly DependencyProperty AccentColorProperty =
         DependencyProperty.Register(nameof(AccentColor), typeof(Color), typeof(FanCurveEditor),
-            new PropertyMetadata(Color.FromRgb(0xE1, 0x1D, 0x48), (d, _) => ((FanCurveEditor)d).Redraw()));
+            new PropertyMetadata(Color.FromRgb(0xF2, 0x0D, 0x2F), (d, _) => ((FanCurveEditor)d).Redraw()));
 
     public Color AccentColor
     {
@@ -183,7 +183,7 @@ public partial class FanCurveEditor : UserControl
         {
             Data = areaGeo,
             Fill = new LinearGradientBrush(
-                Color.FromArgb(62, AccentColor.R, AccentColor.G, AccentColor.B),
+                Color.FromArgb(92, AccentColor.R, AccentColor.G, AccentColor.B),
                 Color.FromArgb(0, AccentColor.R, AccentColor.G, AccentColor.B),
                 90)
         });
@@ -198,13 +198,13 @@ public partial class FanCurveEditor : UserControl
         {
             Data = lineGeo,
             Stroke = new SolidColorBrush(AccentColor),
-            StrokeThickness = 2.4,
+            StrokeThickness = 2.6,
             Effect = new DropShadowEffect
             {
                 Color = AccentColor,
-                BlurRadius = 8,
+                BlurRadius = 10,
                 ShadowDepth = 0,
-                Opacity = 0.7
+                Opacity = 0.85
             }
         });
 
