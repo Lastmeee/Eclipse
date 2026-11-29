@@ -8,15 +8,8 @@
     </UserControl.CacheMode>
     <Grid>
         <!-- Soft Night Sky Atmospheric Radial Glow behind the Full Moon -->
-        <Ellipse Width="340" Height="220" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-52,0,0">
-            <Ellipse.Fill>
-                <RadialGradientBrush>
-                    <GradientStop Color="#44DCE6F5" Offset="0" />
-                    <GradientStop Color="#1CE2E8F0" Offset="0.45" />
-                    <GradientStop Color="#000C0E13" Offset="1" />
-                </RadialGradientBrush>
-            </Ellipse.Fill>
-        </Ellipse>
+        <Ellipse Width="340" Height="220" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-52,0,0"
+                 Fill="{DynamicResource BannerSkyGlowBrush}" />
 
         <!-- Full Silver Moon -->
         <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-6,0,0">
@@ -55,13 +48,6 @@
         </Canvas>
 
         <!-- Bottom Gradient Fade into Obsidian Header -->
-        <Rectangle VerticalAlignment="Bottom" Height="42">
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#000C0E13" Offset="0" />
-                    <GradientStop Color="#EE0C0E13" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
+        <Rectangle VerticalAlignment="Bottom" Height="42" Fill="{DynamicResource BannerFadeBrush}" />
     </Grid>
 </UserControl>

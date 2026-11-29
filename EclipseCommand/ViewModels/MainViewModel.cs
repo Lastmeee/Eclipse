@@ -302,7 +302,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         foreach (var rule in _config.Scenarios)
             Scenarios.Add(rule);
 
-        UpdateThemeUnderglow(_activeThemePreset);
+        var initialPalette = ThemePaletteService.BuildPalette(_config.PrimaryUiHexColor, _config.AccentUiHexColor);
+        _config.PrimaryUiHexColor = initialPalette.PrimaryHex;
+        _config.AccentUiHexColor = initialPalette.AccentHex;
+        _windowUnderglowColor = initialPalette.AccentColor;
+        ApplyResourcesIfAvailable(initialPalette);
 #pragma warning restore MVVMTK0034
     }
 
@@ -1044,8 +1048,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void UpdateThemeUnderglow(ThemePresetId id)
     {
+        if (!_config.SyncAppAccentWithAuraPreset)
+            return;
+
         var def = ThemePresets.First(p => p.Id == id);
-        WindowUnderglowColor = def.PrimaryAccent;
+        string accentHex = ThemePaletteService.FormatHex(def.PrimaryAccent);
+        _config.AccentUiHexColor = accentHex;
+        ApplyUiPalette(_config.PrimaryUiHexColor, accentHex);
+    }
+
+    internal void ApplyUiPalette(string? primaryHex, string? accentHex)
+    {
+        var palette = ThemePaletteService.BuildPalette(primaryHex, accentHex);
+        WindowUnderglowColor = palette.AccentColor;
+        ApplyResourcesIfAvailable(palette);
+    }
+
+    private static void ApplyResourcesIfAvailable(ThemePalette palette)
+    {
+        var resources = System.Windows.Application.Current?.Resources;
+        if (resources is not null)
+            ThemePaletteService.ApplyToResources(resources, palette);
     }
 
     private void PushAuraToHardware()

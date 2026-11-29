@@ -10,9 +10,36 @@ namespace EclipseCommand.Controls;
 
 public partial class FanCurveEditor : UserControl
 {
+    private static readonly SolidColorBrush DefaultHorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
+    private static readonly SolidColorBrush DefaultVerticalGridBrush = CreateFrozenBrush(Color.FromArgb(18, 210, 220, 240));
+    private static readonly SolidColorBrush DefaultAxisLabelBrush = CreateFrozenBrush(Color.FromRgb(0x76, 0x80, 0x94));
+    private static readonly SolidColorBrush DefaultLiveTempBrush = CreateFrozenBrush(Color.FromArgb(130, 240, 244, 252));
+    private static readonly SolidColorBrush DefaultNodeFillBrush = CreateFrozenBrush(Color.FromRgb(0xF1, 0xF5, 0xF9));
+    private static readonly DoubleCollection LiveDashArray = CreateFrozenDashArray();
+
     public static readonly DependencyProperty AccentColorProperty =
         DependencyProperty.Register(nameof(AccentColor), typeof(Color), typeof(FanCurveEditor),
-            new PropertyMetadata(Color.FromRgb(0xF2, 0x0D, 0x2F), (d, _) => ((FanCurveEditor)d).Redraw()));
+            new PropertyMetadata(Color.FromRgb(0xF2, 0x0D, 0x2F), (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
+
+    public static readonly DependencyProperty GridHorizontalBrushProperty =
+        DependencyProperty.Register(nameof(GridHorizontalBrush), typeof(Brush), typeof(FanCurveEditor),
+            new PropertyMetadata(DefaultHorizontalGridBrush, (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
+
+    public static readonly DependencyProperty GridVerticalBrushProperty =
+        DependencyProperty.Register(nameof(GridVerticalBrush), typeof(Brush), typeof(FanCurveEditor),
+            new PropertyMetadata(DefaultVerticalGridBrush, (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
+
+    public static readonly DependencyProperty AxisLabelBrushProperty =
+        DependencyProperty.Register(nameof(AxisLabelBrush), typeof(Brush), typeof(FanCurveEditor),
+            new PropertyMetadata(DefaultAxisLabelBrush, (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
+
+    public static readonly DependencyProperty LiveTempBrushProperty =
+        DependencyProperty.Register(nameof(LiveTempBrush), typeof(Brush), typeof(FanCurveEditor),
+            new PropertyMetadata(DefaultLiveTempBrush, (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
+
+    public static readonly DependencyProperty NodeFillBrushProperty =
+        DependencyProperty.Register(nameof(NodeFillBrush), typeof(Brush), typeof(FanCurveEditor),
+            new PropertyMetadata(DefaultNodeFillBrush, (d, _) => ((FanCurveEditor)d).OnThemePropertyChanged()));
 
     public Color AccentColor
     {
@@ -20,12 +47,40 @@ public partial class FanCurveEditor : UserControl
         set => SetValue(AccentColorProperty, value);
     }
 
-    private static readonly SolidColorBrush HorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
-    private static readonly SolidColorBrush VerticalGridBrush = CreateFrozenBrush(Color.FromArgb(18, 210, 220, 240));
-    private static readonly SolidColorBrush AxisLabelBrush = CreateFrozenBrush(Color.FromRgb(0x76, 0x80, 0x94));
-    private static readonly SolidColorBrush LiveTempBrush = CreateFrozenBrush(Color.FromArgb(130, 240, 244, 252));
-    private static readonly SolidColorBrush NodeFillBrush = CreateFrozenBrush(Color.FromRgb(0xF1, 0xF5, 0xF9));
-    private static readonly DoubleCollection LiveDashArray = CreateFrozenDashArray();
+    public Brush GridHorizontalBrush
+    {
+        get => (Brush)GetValue(GridHorizontalBrushProperty);
+        set => SetValue(GridHorizontalBrushProperty, value);
+    }
+
+    public Brush GridVerticalBrush
+    {
+        get => (Brush)GetValue(GridVerticalBrushProperty);
+        set => SetValue(GridVerticalBrushProperty, value);
+    }
+
+    public Brush AxisLabelBrush
+    {
+        get => (Brush)GetValue(AxisLabelBrushProperty);
+        set => SetValue(AxisLabelBrushProperty, value);
+    }
+
+    public Brush LiveTempBrush
+    {
+        get => (Brush)GetValue(LiveTempBrushProperty);
+        set => SetValue(LiveTempBrushProperty, value);
+    }
+
+    public Brush NodeFillBrush
+    {
+        get => (Brush)GetValue(NodeFillBrushProperty);
+        set => SetValue(NodeFillBrushProperty, value);
+    }
+
+    private Color _cachedAccentColor;
+    private SolidColorBrush? _cachedAccentBrush;
+    private LinearGradientBrush? _cachedAreaBrush;
+    private DropShadowEffect? _cachedGlowEffect;
 
     private List<FanCurvePoint> _points = AppConfiguration.DefaultCpuCurve();
     private double _liveTempC = 55;
@@ -85,6 +140,40 @@ public partial class FanCurveEditor : UserControl
         {
             Redraw();
         }
+    }
+
+    private void OnThemePropertyChanged()
+    {
+        EnsureAccentResources();
+        if (ShouldRender())
+            Redraw();
+    }
+
+    private void EnsureAccentResources()
+    {
+        Color accent = AccentColor;
+        if (_cachedAccentBrush is not null && _cachedAccentColor == accent)
+            return;
+
+        _cachedAccentColor = accent;
+        _cachedAccentBrush = CreateFrozenBrush(accent);
+
+        var areaBrush = new LinearGradientBrush(
+            Color.FromArgb(92, accent.R, accent.G, accent.B),
+            Color.FromArgb(0, accent.R, accent.G, accent.B),
+            90);
+        areaBrush.Freeze();
+        _cachedAreaBrush = areaBrush;
+
+        var glowEffect = new DropShadowEffect
+        {
+            Color = accent,
+            BlurRadius = 10,
+            ShadowDepth = 0,
+            Opacity = 0.85
+        };
+        glowEffect.Freeze();
+        _cachedGlowEffect = glowEffect;
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
@@ -153,9 +242,16 @@ public partial class FanCurveEditor : UserControl
         double h = ActualHeight;
         if (w < 80 || h < 80 || _points.Count == 0 || Visibility != Visibility.Visible) return;
 
+        EnsureAccentResources();
         PlotCanvas.Children.Clear();
         double plotW = w - PadLeft - PadRight;
         double plotH = h - PadTop - PadBottom;
+
+        Brush hGridBrush = EnsureFrozenBrush(GridHorizontalBrush, DefaultHorizontalGridBrush);
+        Brush vGridBrush = EnsureFrozenBrush(GridVerticalBrush, DefaultVerticalGridBrush);
+        Brush axisBrush = EnsureFrozenBrush(AxisLabelBrush, DefaultAxisLabelBrush);
+        Brush liveBrush = EnsureFrozenBrush(LiveTempBrush, DefaultLiveTempBrush);
+        Brush nodeFillBrush = EnsureFrozenBrush(NodeFillBrush, DefaultNodeFillBrush);
 
         // Grid + Labels
         for (int p = 0; p <= 100; p += 25)
@@ -167,14 +263,14 @@ public partial class FanCurveEditor : UserControl
                 X2 = PadLeft + plotW,
                 Y1 = y,
                 Y2 = y,
-                Stroke = HorizontalGridBrush,
+                Stroke = hGridBrush,
                 StrokeThickness = 1
             });
 
             var lbl = new TextBlock
             {
                 Text = $"{p}%",
-                Foreground = AxisLabelBrush,
+                Foreground = axisBrush,
                 FontSize = 10
             };
             Canvas.SetLeft(lbl, 2);
@@ -191,14 +287,14 @@ public partial class FanCurveEditor : UserControl
                 X2 = x,
                 Y1 = PadTop,
                 Y2 = PadTop + plotH,
-                Stroke = VerticalGridBrush,
+                Stroke = vGridBrush,
                 StrokeThickness = 1
             });
 
             var lbl = new TextBlock
             {
                 Text = $"{t}°",
-                Foreground = AxisLabelBrush,
+                Foreground = axisBrush,
                 FontSize = 10
             };
             Canvas.SetLeft(lbl, x - 9);
@@ -209,7 +305,7 @@ public partial class FanCurveEditor : UserControl
         // Live Temperature vertical indicator (updated in-place on telemetry ticks)
         _liveTempLine = new Line
         {
-            Stroke = LiveTempBrush,
+            Stroke = liveBrush,
             StrokeThickness = 1.2,
             StrokeDashArray = LiveDashArray
         };
@@ -230,16 +326,10 @@ public partial class FanCurveEditor : UserControl
         areaGeo.Figures.Add(areaFig);
         areaGeo.Freeze();
 
-        var areaBrush = new LinearGradientBrush(
-            Color.FromArgb(92, AccentColor.R, AccentColor.G, AccentColor.B),
-            Color.FromArgb(0, AccentColor.R, AccentColor.G, AccentColor.B),
-            90);
-        areaBrush.Freeze();
-
         PlotCanvas.Children.Add(new Path
         {
             Data = areaGeo,
-            Fill = areaBrush
+            Fill = _cachedAreaBrush
         });
 
         // Glowing line
@@ -249,22 +339,12 @@ public partial class FanCurveEditor : UserControl
         lineGeo.Figures.Add(lineFig);
         lineGeo.Freeze();
 
-        var accentBrush = CreateFrozenBrush(AccentColor);
-        var glowEffect = new DropShadowEffect
-        {
-            Color = AccentColor,
-            BlurRadius = 10,
-            ShadowDepth = 0,
-            Opacity = 0.85
-        };
-        glowEffect.Freeze();
-
         PlotCanvas.Children.Add(new Path
         {
             Data = lineGeo,
-            Stroke = accentBrush,
+            Stroke = _cachedAccentBrush,
             StrokeThickness = 2.6,
-            Effect = glowEffect
+            Effect = _cachedGlowEffect
         });
 
         // Draggable control nodes
@@ -275,8 +355,8 @@ public partial class FanCurveEditor : UserControl
             {
                 Width = 12,
                 Height = 12,
-                Fill = NodeFillBrush,
-                Stroke = accentBrush,
+                Fill = nodeFillBrush,
+                Stroke = _cachedAccentBrush,
                 StrokeThickness = 2.4,
                 Cursor = Cursors.Hand
             };
@@ -293,6 +373,24 @@ public partial class FanCurveEditor : UserControl
             Canvas.SetTop(node, coords[i].Y - 6);
             PlotCanvas.Children.Add(node);
         }
+    }
+
+    private static Brush EnsureFrozenBrush(Brush? brush, Brush fallback)
+    {
+        if (brush is null)
+            return fallback;
+
+        if (brush.IsFrozen)
+            return brush;
+
+        if (brush.CanFreeze)
+        {
+            var clone = brush.Clone();
+            clone.Freeze();
+            return clone;
+        }
+
+        return brush;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)

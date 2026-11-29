@@ -15,7 +15,7 @@
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        Foreground="{StaticResource LunarWhiteBrush}"
+        Foreground="{DynamicResource LunarWhiteBrush}"
         FontFamily="Segoe UI">
 
     <WindowChrome.WindowChrome>
@@ -41,11 +41,11 @@
         </x:Array>
 
         <Style x:Key="EclipseTextBoxStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="#141822" />
-            <Setter Property="Foreground" Value="#EEF2F9" />
-            <Setter Property="CaretBrush" Value="#FF2442" />
-            <Setter Property="SelectionBrush" Value="#77F20D2F" />
-            <Setter Property="BorderBrush" Value="#2D3446" />
+            <Setter Property="Background" Value="{DynamicResource BgInputBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextCaretBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderControlBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="FontSize" Value="12.5" />
@@ -64,7 +64,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsFocused" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#F20D2F" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource AccentBorderFocusBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -73,7 +73,7 @@
         </Style>
 
         <Style x:Key="EclipseComboBoxItemStyle" TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#DCE2EE" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="Cursor" Value="Hand" />
@@ -89,12 +89,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#242A3A" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgControlHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#52F20D2F" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPillPressedBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource PillCheckedForegroundBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -103,9 +103,9 @@
         </Style>
 
         <Style x:Key="EclipseComboBoxStyle" TargetType="ComboBox">
-            <Setter Property="Background" Value="#141822" />
-            <Setter Property="Foreground" Value="#EEF2F9" />
-            <Setter Property="BorderBrush" Value="#2D3446" />
+            <Setter Property="Background" Value="{DynamicResource BgInputBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderControlBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="FontSize" Value="12.5" />
@@ -122,8 +122,8 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="Border"
-                                                Background="#141822"
-                                                BorderBrush="#2D3446"
+                                                Background="{DynamicResource BgInputBrush}"
+                                                BorderBrush="{DynamicResource BorderControlBrush}"
                                                 BorderThickness="1"
                                                 CornerRadius="8"
                                                 Padding="10,7">
@@ -134,7 +134,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <Path Grid.Column="1"
                                                       Data="M 0,0 L 4,4 L 8,0"
-                                                      Stroke="#949CAD"
+                                                      Stroke="{DynamicResource LunarMutedBrush}"
                                                       StrokeThickness="1.5"
                                                       VerticalAlignment="Center"
                                                       Margin="8,0,0,0" />
@@ -142,7 +142,7 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Border" Property="BorderBrush" Value="#48526A" />
+                                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -163,8 +163,8 @@
                                 <Border MinWidth="{TemplateBinding ActualWidth}"
                                         MaxHeight="220"
                                         Margin="0,4,0,0"
-                                        Background="#131722"
-                                        BorderBrush="#353D52"
+                                        Background="{DynamicResource BgPopupBrush}"
+                                        BorderBrush="{DynamicResource BorderControlBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="3">
@@ -180,14 +180,14 @@
         </Style>
 
         <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#949CAD" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarMutedBrush}" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
 
         <Style x:Key="CardTitleStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#EEF2F9" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarWhiteBrush}" />
             <Setter Property="FontSize" Value="14.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
@@ -202,16 +202,16 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Swatch"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="#44FFFFFF"
+                                BorderBrush="{DynamicResource BorderHoverBrush}"
                                 BorderThickness="1.5"
                                 CornerRadius="14">
                             <Border.Effect>
-                                <DropShadowEffect Color="#000000" BlurRadius="6" ShadowDepth="0" Opacity="0.5" />
+                                <DropShadowEffect Color="#000000" BlurRadius="6" ShadowDepth="0" Opacity="0.45" />
                             </Border.Effect>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Swatch" Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter TargetName="Swatch" Property="BorderBrush" Value="{DynamicResource TextStrongBrush}" />
                                 <Setter TargetName="Swatch" Property="BorderThickness" Value="2" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -220,7 +220,7 @@
             </Setter>
         </Style>
 
-        <!-- Sleek Dark Eclipse ScrollBar -->
+        <!-- Sleek Dynamic Eclipse ScrollBar -->
         <Style TargetType="ScrollBar">
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="OverridesDefaultStyle" Value="True" />
@@ -233,7 +233,7 @@
                         <Setter.Value>
                             <ControlTemplate TargetType="ScrollBar">
                                 <Grid Background="Transparent">
-                                    <Border CornerRadius="3" Background="#161A24" />
+                                    <Border CornerRadius="3" Background="{DynamicResource BgInsetBrush}" />
                                     <Track x:Name="PART_Track" IsDirectionReversed="True">
                                         <Track.DecreaseRepeatButton>
                                             <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" IsTabStop="False" />
@@ -242,13 +242,13 @@
                                             <Thumb Cursor="Hand">
                                                 <Thumb.Template>
                                                     <ControlTemplate TargetType="Thumb">
-                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
+                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="{DynamicResource BgScrollThumbBrush}" />
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E60B2C" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
                                                             </Trigger>
                                                             <Trigger Property="IsDragging" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FF2442" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbDragBrush}" />
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -272,7 +272,7 @@
                         <Setter.Value>
                             <ControlTemplate TargetType="ScrollBar">
                                 <Grid Background="Transparent">
-                                    <Border CornerRadius="3" Background="#161A24" />
+                                    <Border CornerRadius="3" Background="{DynamicResource BgInsetBrush}" />
                                     <Track x:Name="PART_Track" IsDirectionReversed="False">
                                         <Track.DecreaseRepeatButton>
                                             <RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" IsTabStop="False" />
@@ -281,13 +281,13 @@
                                             <Thumb Cursor="Hand">
                                                 <Thumb.Template>
                                                     <ControlTemplate TargetType="Thumb">
-                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="#323A4E" />
+                                                        <Border x:Name="ThumbBd" CornerRadius="3" Background="{DynamicResource BgScrollThumbBrush}" />
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#E60B2C" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
                                                             </Trigger>
                                                             <Trigger Property="IsDragging" Value="True">
-                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#FF2442" />
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbDragBrush}" />
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -310,7 +310,7 @@
     <!-- Outer Padding for Dynamic Window Underglow -->
     <Grid x:Name="RootShellGrid" Margin="14">
         <!-- Dynamic Window Underglow Halo (cached as GPU bitmap so telemetry updates never re-blur full shell) -->
-        <Border CornerRadius="16" Background="#0C0E13" IsHitTestVisible="False">
+        <Border CornerRadius="16" Background="{DynamicResource BgObsidianBrush}" IsHitTestVisible="False">
             <Border.CacheMode>
                 <BitmapCache />
             </Border.CacheMode>
@@ -325,16 +325,10 @@
         <!-- Main Window Surface -->
         <Border x:Name="MainSurfaceBorder"
                 CornerRadius="16"
-                Background="{StaticResource BgObsidianBrush}"
+                Background="{DynamicResource BgObsidianBrush}"
+                BorderBrush="{DynamicResource WindowBorderBrush}"
                 BorderThickness="1"
                 ClipToBounds="True">
-            <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#3B4254" Offset="0" />
-                    <GradientStop Color="#2B161F" Offset="0.55" />
-                    <GradientStop Color="{Binding WindowUnderglowColor}" Offset="1" />
-                </LinearGradientBrush>
-            </Border.BorderBrush>
 
             <Grid>
                 <Grid.RowDefinitions>
@@ -350,15 +344,8 @@
                                          Opacity="0.92" />
 
                 <!-- Subtle Theme Accent Top Line -->
-                <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.92">
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="{Binding WindowUnderglowColor}" Offset="0.5" />
-                            <GradientStop Color="#00000000" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
+                <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.92"
+                           Fill="{DynamicResource TopAccentLineBrush}" />
 
                 <!-- HEADER: Brand + Top Capsule Navigation + Window Controls -->
                 <Border Grid.Row="0"
@@ -379,20 +366,18 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center">
-                                    <Border.Background>
-                                        <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
-                                    </Border.Background>
+                                <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                        Background="{DynamicResource CrimsonBrush}">
                                     <Border.Effect>
                                         <DropShadowEffect Color="{Binding WindowUnderglowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
                                     </Border.Effect>
                                 </Border>
                                 <StackPanel>
                                     <TextBlock Text="ECLIPSE"
-                                               Foreground="#F8FAFC"
+                                               Foreground="{DynamicResource TextStrongBrush}"
                                                FontSize="13.5"
                                                FontWeight="Bold" />
-                                    <TextBlock Foreground="#8E98AB" FontSize="11">
+                                    <TextBlock Foreground="{DynamicResource LunarMutedBrush}" FontSize="11">
                                         <Run Text="{Binding SystemModelName, Mode=OneWay}" />
                                         <Run Text=" • " />
                                         <Run Text="{Binding CpuName, Mode=OneWay}" />
@@ -426,8 +411,8 @@
                         <Border Grid.Row="1"
                                 Margin="0,14,0,0"
                                 HorizontalAlignment="Center"
-                                Background="#B810131A"
-                                BorderBrush="#2C3242"
+                                Background="{DynamicResource BgNavBarBrush}"
+                                BorderBrush="{DynamicResource BorderControlBrush}"
                                 BorderThickness="1"
                                 CornerRadius="22"
                                 Padding="5">
@@ -488,10 +473,10 @@
                                                                     SecondaryValue="{Binding GpuTempText}"
                                                                     DetailValue="{Binding GpuDetailText}"
                                                                     Progress="{Binding GpuRingProgress}"
-                                                                    AccentColor="#EEF2F9" />
+                                                                    AccentColor="{DynamicResource LunarWhiteColor}" />
                                         </Viewbox>
                                         <TextBlock Text="{Binding GpuName}"
-                                                   Foreground="#8C96AA"
+                                                   Foreground="{DynamicResource LunarMutedBrush}"
                                                    FontSize="11"
                                                    HorizontalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
@@ -512,7 +497,7 @@
                                                                     AccentColor="#38BDF8" />
                                         </Viewbox>
                                         <TextBlock Text="{Binding IgpuName}"
-                                                   Foreground="#8C96AA"
+                                                   Foreground="{DynamicResource LunarMutedBrush}"
                                                    FontSize="11"
                                                    HorizontalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
@@ -530,10 +515,10 @@
                                                                     SecondaryValue="{Binding CpuTempText}"
                                                                     DetailValue="{Binding CpuDetailText}"
                                                                     Progress="{Binding CpuRingProgress}"
-                                                                    AccentColor="{Binding WindowUnderglowColor}" />
+                                                                    AccentColor="{DynamicResource CrimsonColor}" />
                                         </Viewbox>
                                         <TextBlock Text="{Binding CpuName}"
-                                                   Foreground="#8C96AA"
+                                                   Foreground="{DynamicResource LunarMutedBrush}"
                                                    FontSize="11"
                                                    HorizontalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
@@ -557,28 +542,32 @@
                                                 <TextBlock Text="CPU &amp; GPU Core History (25°C – 100°C)" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                                <Border Width="10" Height="3" Background="#FF1A3C" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                                <TextBlock Text="CPU" Foreground="#CBD5E1" FontSize="11.5" Margin="0,0,12,0" />
-                                                <Border Width="10" Height="3" Background="#EBF0FA" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                                <TextBlock Text="GPU" Foreground="#CBD5E1" FontSize="11.5" />
+                                                <Border Width="10" Height="3" Background="{DynamicResource CrimsonBrightBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="CPU" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,0,12,0" />
+                                                <Border Width="10" Height="3" Background="{DynamicResource ChartSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="GPU" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" />
                                             </StackPanel>
                                         </Grid>
 
                                         <controls:ThermalChart x:Name="ThermalChartControl"
                                                                Grid.Row="1"
-                                                               MinHeight="152" />
+                                                               MinHeight="152"
+                                                               CpuAccentColor="{DynamicResource CrimsonBrightColor}"
+                                                               GpuAccentColor="{DynamicResource ChartSecondaryColor}"
+                                                               HorizontalGridBrush="{DynamicResource ChartGridHorizontalBrush}"
+                                                               VerticalGridBrush="{DynamicResource ChartGridVerticalBrush}" />
 
                                         <TextBlock Grid.Row="2"
                                                    Margin="0,8,0,0"
                                                    FontSize="11"
-                                                   Foreground="#7E889D">
+                                                   Foreground="{DynamicResource TextDimBrush}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Text" Value="Sensor Source: Preview Telemetry (Run elevated for full EC/WinRing0 readout)" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding HasLiveSensors}" Value="True">
                                                             <Setter Property="Text" Value="Sensor Source: Live Hardware Sensors (LibreHardwareMonitor + ASUS EC)" />
-                                                            <Setter Property="Foreground" Value="#A7F3D0" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource BadgeSuccessTextBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -593,13 +582,13 @@
                                 <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
                                     <StackPanel>
                                         <TextBlock Text="CPU FAN" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding CpuFanRpmText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding CpuFanRpmText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
                                     <StackPanel>
                                         <TextBlock Text="GPU FAN" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding GpuFanRpmText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding GpuFanRpmText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource EclipseCardStyle}"
@@ -608,25 +597,25 @@
                                         Visibility="{Binding SupportsMidFan, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="MID FAN" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding MidFanRpmText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding MidFanRpmText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
                                     <StackPanel>
                                         <TextBlock Text="MEMORY (RAM)" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding RamUsageText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding RamUsageText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12" Margin="0,0,10,0">
                                     <StackPanel>
                                         <TextBlock Text="NVME SSD" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding SsdTempText}" Foreground="#EEF2F9" FontSize="16" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding SsdTempText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource EclipseCardStyle}" Padding="14,12">
                                     <StackPanel>
                                         <TextBlock Text="BATTERY" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding BatteryStatusText}" Foreground="#EEF2F9" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding BatteryStatusText}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
@@ -763,7 +752,7 @@
                                                 <TextBlock Text="BATTERY CHARGE LIMIT" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding BatteryChargeLimit, StringFormat={}{0}%}"
                                                            HorizontalAlignment="Right"
-                                                           Foreground="#EEF2F9"
+                                                           Foreground="{DynamicResource LunarWhiteBrush}"
                                                            FontSize="14"
                                                            FontWeight="SemiBold" />
                                             </Grid>
@@ -820,11 +809,11 @@
 
                                     <UniformGrid Rows="1">
                                         <!-- SPL / PL1 -->
-                                        <Border Background="#10131A" BorderBrush="#242937" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
+                                        <Border Background="{DynamicResource BgInsetBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
                                             <StackPanel>
                                                 <Grid Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding SplLabel}" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
-                                                    <TextBlock Text="{Binding SplWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    <TextBlock Text="{Binding SplLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding SplWatts, StringFormat={}{0} W}" Foreground="{DynamicResource TextStrongBrush}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
                                                 </Grid>
                                                 <Slider Style="{StaticResource EclipseSliderStyle}"
                                                         Minimum="15"
@@ -834,11 +823,11 @@
                                         </Border>
 
                                         <!-- sPPT / PL2 -->
-                                        <Border Background="#10131A" BorderBrush="#242937" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
+                                        <Border Background="{DynamicResource BgInsetBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,0">
                                             <StackPanel>
                                                 <Grid Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding SpptLabel}" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
-                                                    <TextBlock Text="{Binding SpptWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    <TextBlock Text="{Binding SpptLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding SpptWatts, StringFormat={}{0} W}" Foreground="{DynamicResource TextStrongBrush}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
                                                 </Grid>
                                                 <Slider Style="{StaticResource EclipseSliderStyle}"
                                                         Minimum="15"
@@ -848,16 +837,16 @@
                                         </Border>
 
                                         <!-- fPPT (AMD only) -->
-                                        <Border Background="#10131A"
-                                                BorderBrush="#242937"
+                                        <Border Background="{DynamicResource BgInsetBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                 BorderThickness="1"
                                                 CornerRadius="10"
                                                 Padding="14"
                                                 Visibility="{Binding SupportsFppt, Converter={StaticResource BoolToVisibility}}">
                                             <StackPanel>
                                                 <Grid Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding FpptLabel}" Foreground="#CBD5E1" FontSize="12.5" FontWeight="Medium" />
-                                                    <TextBlock Text="{Binding FpptWatts, StringFormat={}{0} W}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    <TextBlock Text="{Binding FpptLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" FontWeight="Medium" />
+                                                    <TextBlock Text="{Binding FpptWatts, StringFormat={}{0} W}" Foreground="{DynamicResource TextStrongBrush}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
                                                 </Grid>
                                                 <Slider Style="{StaticResource EclipseSliderStyle}"
                                                         Minimum="15"
@@ -912,13 +901,18 @@
                                                 <TextBlock Text="CPU Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding CpuTempText}" Foreground="#FF4757" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
-                                                <TextBlock Text="{Binding CpuFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
+                                                <TextBlock Text="{Binding CpuTempText}" Foreground="{DynamicResource CrimsonBrightBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding CpuFanRpmText}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="12.5" />
                                             </StackPanel>
                                         </Grid>
                                         <controls:FanCurveEditor x:Name="CpuFanEditor"
                                                                  Height="250"
-                                                                 AccentColor="{Binding WindowUnderglowColor}" />
+                                                                 AccentColor="{DynamicResource CrimsonColor}"
+                                                                 GridHorizontalBrush="{DynamicResource ChartGridHorizontalBrush}"
+                                                                 GridVerticalBrush="{DynamicResource ChartGridVerticalBrush}"
+                                                                 AxisLabelBrush="{DynamicResource TextDimBrush}"
+                                                                 LiveTempBrush="{DynamicResource TextSecondaryBrush}"
+                                                                 NodeFillBrush="{DynamicResource TextStrongBrush}" />
                                     </StackPanel>
                                 </Border>
 
@@ -930,13 +924,18 @@
                                                 <TextBlock Text="GPU Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding GpuTempText}" Foreground="#E2E8F0" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
-                                                <TextBlock Text="{Binding GpuFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
+                                                <TextBlock Text="{Binding GpuTempText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding GpuFanRpmText}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="12.5" />
                                             </StackPanel>
                                         </Grid>
                                         <controls:FanCurveEditor x:Name="GpuFanEditor"
                                                                  Height="250"
-                                                                 AccentColor="#DCE6F5" />
+                                                                 AccentColor="{DynamicResource ChartSecondaryColor}"
+                                                                 GridHorizontalBrush="{DynamicResource ChartGridHorizontalBrush}"
+                                                                 GridVerticalBrush="{DynamicResource ChartGridVerticalBrush}"
+                                                                 AxisLabelBrush="{DynamicResource TextDimBrush}"
+                                                                 LiveTempBrush="{DynamicResource TextSecondaryBrush}"
+                                                                 NodeFillBrush="{DynamicResource TextStrongBrush}" />
                                     </StackPanel>
                                 </Border>
 
@@ -950,12 +949,17 @@
                                                 <TextBlock Text="3rd Fan Speed vs Temperature" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding MidFanRpmText}" Foreground="#949CAD" FontSize="12.5" />
+                                                <TextBlock Text="{Binding MidFanRpmText}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="12.5" />
                                             </StackPanel>
                                         </Grid>
                                         <controls:FanCurveEditor x:Name="MidFanEditor"
                                                                  Height="250"
-                                                                 AccentColor="#38BDF8" />
+                                                                 AccentColor="#38BDF8"
+                                                                 GridHorizontalBrush="{DynamicResource ChartGridHorizontalBrush}"
+                                                                 GridVerticalBrush="{DynamicResource ChartGridVerticalBrush}"
+                                                                 AxisLabelBrush="{DynamicResource TextDimBrush}"
+                                                                 LiveTempBrush="{DynamicResource TextSecondaryBrush}"
+                                                                 NodeFillBrush="{DynamicResource TextStrongBrush}" />
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
@@ -982,8 +986,8 @@
                                             <TextBlock Text="{Binding SystemModelName, StringFormat={}{0} — Live Sync Preview}" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <Border Background="#161B26" BorderBrush="#2A3142" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding AuraBackendLabel}" Foreground="#CBD5E1" FontSize="11.5" />
+                                            <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding AuraBackendLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" />
                                             </Border>
                                             <CheckBox Content="Compact Layout"
                                                       Style="{StaticResource EclipseToggleStyle}"
@@ -1015,7 +1019,7 @@
                                                 <Ellipse Width="14" Height="14" Fill="#F20D2F" Margin="0,0,10,0" />
                                                 <StackPanel>
                                                     <TextBlock Text="Blood Moon" FontWeight="SemiBold" FontSize="13" />
-                                                    <TextBlock Text="Crimson Eclipse" Foreground="#949CAD" FontSize="11" />
+                                                    <TextBlock Text="Crimson Eclipse" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </RadioButton>
@@ -1031,7 +1035,7 @@
                                                 <Ellipse Width="14" Height="14" Fill="#E2E8F0" Margin="0,0,10,0" />
                                                 <StackPanel>
                                                     <TextBlock Text="Sumi-e Mist" FontWeight="SemiBold" FontSize="13" />
-                                                    <TextBlock Text="Silver Lunar Ink" Foreground="#949CAD" FontSize="11" />
+                                                    <TextBlock Text="Silver Lunar Ink" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </RadioButton>
@@ -1046,7 +1050,7 @@
                                                 <Ellipse Width="14" Height="14" Fill="#E60023" Margin="0,0,10,0" />
                                                 <StackPanel>
                                                     <TextBlock Text="Crimson Field" FontWeight="SemiBold" FontSize="13" />
-                                                    <TextBlock Text="Scarlet Horizon" Foreground="#949CAD" FontSize="11" />
+                                                    <TextBlock Text="Scarlet Horizon" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </RadioButton>
@@ -1115,7 +1119,7 @@
                                             <TextBlock Text="BRIGHTNESS LEVEL (0 – 3)" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding AuraBrightness, StringFormat={}{0} / 3}"
                                                        HorizontalAlignment="Right"
-                                                       Foreground="#EEF2F9"
+                                                       Foreground="{DynamicResource LunarWhiteBrush}"
                                                        FontSize="13"
                                                        FontWeight="SemiBold" />
                                         </Grid>
@@ -1197,8 +1201,8 @@
 
                                 <!-- Add Scenario Form -->
                                 <Border Grid.Row="1"
-                                        Background="#10131A"
-                                        BorderBrush="#252B3B"
+                                        Background="{DynamicResource BgInsetBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         CornerRadius="10"
                                         Padding="12"
@@ -1215,26 +1219,26 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
-                                            <TextBlock Text="Profile Name" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBlock Text="Profile Name" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
                                             <TextBox Style="{StaticResource EclipseTextBoxStyle}"
                                                      Text="{Binding NewScenarioName, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,8">
-                                            <TextBlock Text="Process Name (e.g. cs2)" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBlock Text="Process Name (e.g. cs2)" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
                                             <TextBox Style="{StaticResource EclipseTextBoxStyle}"
                                                      Text="{Binding NewScenarioProcess, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0">
-                                            <TextBlock Text="Performance Mode" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBlock Text="Performance Mode" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
                                             <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
                                                       ItemsSource="{StaticResource ScenarioPerformanceModes}"
                                                       SelectedItem="{Binding NewScenarioMode, Mode=TwoWay}" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,8,0">
-                                            <TextBlock Text="Theme Preset" Foreground="#8B95A9" FontSize="11" Margin="0,0,0,4" />
+                                            <TextBlock Text="Theme Preset" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
                                             <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
                                                       ItemsSource="{StaticResource ScenarioThemePresets}"
                                                       SelectedItem="{Binding NewScenarioTheme, Mode=TwoWay}" />
@@ -1253,8 +1257,8 @@
                                     <ItemsControl ItemsSource="{Binding Scenarios}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#10131A"
-                                                        BorderBrush="#242937"
+                                                <Border Background="{DynamicResource BgInsetBrush}"
+                                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                         BorderThickness="1"
                                                         CornerRadius="10"
                                                         Padding="12,10"
@@ -1274,16 +1278,16 @@
                                                                   Margin="0,0,4,0" />
 
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" Foreground="#EEF2F9" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding ProcessName, StringFormat={}{0}.exe}" Foreground="#8C96AA" FontSize="11.5" />
+                                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding ProcessName, StringFormat={}{0}.exe}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11.5" />
                                                         </StackPanel>
 
                                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
-                                                            <Border Background="#1D2230" BorderBrush="#31394E" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding PerformanceMode}" Foreground="#CBD5E1" FontSize="11" FontWeight="Medium" />
+                                                            <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                                                                <TextBlock Text="{Binding PerformanceMode}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="Medium" />
                                                             </Border>
-                                                            <Border Background="#48F20D2F" BorderBrush="#AAFF1F3D" BorderThickness="1" CornerRadius="6" Padding="8,3">
-                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="#FF7588" FontSize="11" FontWeight="Medium" />
+                                                            <Border Background="{DynamicResource AccentTagBgBrush}" BorderBrush="{DynamicResource AccentTagBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="{DynamicResource AccentTagFgBrush}" FontSize="11" FontWeight="Medium" />
                                                             </Border>
                                                         </StackPanel>
 
@@ -1350,15 +1354,15 @@
                                     </Grid>
 
                                     <Border Grid.Row="1"
-                                            Background="#0A0C10"
-                                            BorderBrush="#222736"
+                                            Background="{DynamicResource BgLogBrush}"
+                                            BorderBrush="{DynamicResource BorderDividerBrush}"
                                             BorderThickness="1"
                                             CornerRadius="8"
                                             Padding="8">
                                         <ListBox ItemsSource="{Binding DiagnosticLogs}"
                                                  Background="Transparent"
                                                  BorderThickness="0"
-                                                 Foreground="#A7B3C9"
+                                                 Foreground="{DynamicResource TextSecondaryBrush}"
                                                  FontFamily="Consolas"
                                                  FontSize="11"
                                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -1381,8 +1385,8 @@
 
                 <!-- BOTTOM STATUS BAR -->
                 <Border Grid.Row="2"
-                        Background="#0E1118"
-                        BorderBrush="#222735"
+                        Background="{DynamicResource BgStatusBarBrush}"
+                        BorderBrush="{DynamicResource BorderDividerBrush}"
                         BorderThickness="0,1,0,0"
                         Padding="20,10">
                     <Grid>
@@ -1393,13 +1397,9 @@
 
                         <!-- Status Banner Message -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Margin="0,0,9,0">
-                                <Ellipse.Fill>
-                                    <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
-                                </Ellipse.Fill>
-                            </Ellipse>
+                            <Ellipse Width="7" Height="7" Margin="0,0,9,0" Fill="{DynamicResource CrimsonBrush}" />
                             <TextBlock Text="{Binding StatusBannerMessage}"
-                                       Foreground="#D8DFEC"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        FontSize="12"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
@@ -1407,12 +1407,12 @@
                         <!-- ACPI + Admin Badges & Action Buttons -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- ATKACPI Connection Indicator -->
-                            <Border Background="#161B26" BorderBrush="#2A3142" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,8,0">
+                            <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,8,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse Width="8" Height="8" Margin="0,0,7,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="#FF2E4C" />
+                                                <Setter Property="Fill" Value="{DynamicResource CrimsonBrightBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsAcpiConnected}" Value="True">
                                                         <Setter Property="Fill" Value="#34D399" />
@@ -1421,21 +1421,21 @@
                                             </Style>
                                         </Ellipse.Style>
                                     </Ellipse>
-                                    <TextBlock Text="{Binding AcpiStatusText}" Foreground="#CBD5E1" FontSize="11.5" />
+                                    <TextBlock Text="{Binding AcpiStatusText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" />
                                 </StackPanel>
                             </Border>
 
                             <!-- Admin Status Indicator -->
-                            <Border Background="#161B26" BorderBrush="#2A3142" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,10,0">
+                            <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,10,0">
                                 <TextBlock FontSize="11.5">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Text" Value="Standard User" />
-                                            <Setter Property="Foreground" Value="#FBBF24" />
+                                            <Setter Property="Foreground" Value="{DynamicResource BadgeWarningTextBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsAdmin}" Value="True">
                                                     <Setter Property="Text" Value="Administrator" />
-                                                    <Setter Property="Foreground" Value="#6EE7B7" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource BadgeSuccessTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
