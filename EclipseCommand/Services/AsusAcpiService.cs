@@ -645,7 +645,8 @@ public sealed class AsusAcpiService : IDisposable
     {
         _hotkeyCts = new CancellationTokenSource();
 
-        // 1) WMI AsusAtkWmiEvent listener (ASUS hotkey EventID 0x38 / 0x93 = Armoury Crate / M4)
+        // 1) WMI AsusAtkWmiEvent listener (ASUS hotkey EventID 0x38 = Armoury Crate / M4)
+        // Note: 0x93 is KEY_SWITCHVIDEOMODE (display/Optimus switch) and fires automatically on GPU/display changes.
         try
         {
             _wmiEventWatcher = new ManagementEventWatcher("root\\wmi", "SELECT * FROM AsusAtkWmiEvent");
@@ -655,7 +656,7 @@ public sealed class AsusAcpiService : IDisposable
                 {
                     if (args.NewEvent?["EventID"] is uint eventId || uint.TryParse(args.NewEvent?["EventID"]?.ToString(), out eventId))
                     {
-                        if (eventId is 0x38 or 0x93)
+                        if (IsArmouryCrateWmiEvent(eventId))
                             NotifyArmouryKeyPressed($"WMI EventID=0x{eventId:X2}");
                     }
                 }
@@ -671,12 +672,13 @@ public sealed class AsusAcpiService : IDisposable
             // WMI event subscription unavailable in unprivileged/non-ASUS environments
         }
 
-        // 2) HID input listener on ASUS vendor devices (VID_0B05, e.g. ITE51368 col01/col02)
+        // 2) HID input listener strictly on ASUS vendor hotkey collections (UsagePage >= 0xFF00, e.g. ITE51368 col02 0xFF30)
+        // Excludes non-vendor endpoints like col01 (Wireless Radio Controls, 2-byte) or Dynamic Lighting (0x0059).
         try
         {
             var token = _hotkeyCts.Token;
             var inputDevices = DeviceList.Local.GetHidDevices(AsusUsbVendorId)
-                .Where(d => d.GetMaxInputReportLength() > 0)
+                .Where(IsVendorHotkeyHidDevice)
                 .ToList();
 
             foreach (var dev in inputDevices)
@@ -688,6 +690,35 @@ public sealed class AsusAcpiService : IDisposable
         {
             // Ignore HID enumeration failures
         }
+    }
+
+    internal static bool IsArmouryCrateWmiEvent(uint eventId) => eventId == 0x38;
+
+    private static bool IsVendorHotkeyHidDevice(HidDevice dev)
+    {
+        try
+        {
+            if (dev.GetMaxInputReportLength() < 4)
+                return false;
+
+            var descriptor = dev.GetReportDescriptor();
+            foreach (var item in descriptor.DeviceItems)
+            {
+                foreach (uint usage in item.Usages.GetAllValues())
+                {
+                    uint usagePage = (usage >> 16) & 0xFFFF;
+                    // Vendor-defined hotkey collections (e.g. 0xFF30, 0xFF31); skip vendor lighting (0xFF59)
+                    if (usagePage >= 0xFF00 && usagePage != 0xFF59)
+                        return true;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore unreadable HID descriptors
+        }
+
+        return false;
     }
 
     private void ListenHidInputLoop(HidDevice dev, CancellationToken token)
@@ -725,12 +756,9 @@ public sealed class AsusAcpiService : IDisposable
 
     private static bool IsArmouryCrateHidReport(byte[] buffer, int length)
     {
-        // Standard ASUS vendor hotkey reports: [0x5A, 0x38/0x93, ...] or 2-byte [id, 0x38/0x93]
-        if (buffer[0] == 0x5A && (buffer[1] is 0x38 or 0x93))
-            return true;
-        if (length == 2 && (buffer[1] is 0x38 or 0x93))
-            return true;
-        return false;
+        // Only match explicit ASUS vendor Armoury Crate / M4 report [0x5A, 0x38, ...].
+        // Reject 0x93 (display/video switch) and arbitrary 2-byte reports on generic/radio HID collections.
+        return length >= 2 && buffer[0] == 0x5A && buffer[1] == 0x38;
     }
 
     internal void SimulateArmouryKeyPress(string source = "Simulated Test") => NotifyArmouryKeyPressed(source);

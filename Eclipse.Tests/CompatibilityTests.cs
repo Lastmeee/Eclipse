@@ -90,9 +90,10 @@ public sealed class CompatibilityTests
     }
 
     [Theory]
-    [InlineData(0x01, 0x38, 2, true)]
     [InlineData(0x5A, 0x38, 64, true)]
-    [InlineData(0x5A, 0x93, 64, true)]
+    [InlineData(0x5A, 0x38, 51, true)]
+    [InlineData(0x01, 0x38, 2, false)]
+    [InlineData(0x5A, 0x93, 64, false)]
     [InlineData(0x5A, 0x10, 64, false)]
     [InlineData(0x02, 0x38, 4, false)]
     public void ArmouryCrateHidReportMatcher_IdentifiesVendorHotkeys(byte b0, byte b1, int len, bool expected)
@@ -104,6 +105,15 @@ public sealed class CompatibilityTests
         buf[1] = b1;
         bool actual = (bool)method!.Invoke(null, [buf, len])!;
         Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(0x38u, true)]
+    [InlineData(0x93u, false)]
+    [InlineData(0x00u, false)]
+    public void ArmouryCrateWmiEventMatcher_IgnoresDisplaySwitchEvent(uint eventId, bool expected)
+    {
+        Assert.Equal(expected, AsusAcpiService.IsArmouryCrateWmiEvent(eventId));
     }
 
     [Fact]
