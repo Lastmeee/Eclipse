@@ -1180,206 +1180,563 @@
 
                     <!-- ==================== TAB 4: SCENARIOS & SYSTEM ==================== -->
                     <Grid Visibility="{Binding ActiveTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Scenarios}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.25*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                        <!-- Left: Game Scenarios List + Add Scenario Form -->
-                        <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-
-                                <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                                    <TextBlock Text="GAME &amp; APP SCENARIO PROFILES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
-                                    <TextBlock Text="Auto-switch Performance &amp; Theme when process runs" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
-                                </StackPanel>
-
-                                <!-- Add Scenario Form -->
-                                <Border Grid.Row="1"
-                                        Background="{DynamicResource BgInsetBrush}"
-                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="10"
-                                        Padding="12"
-                                        Margin="0,0,0,12">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
-                                            <TextBlock Text="Profile Name" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                                            <TextBox Style="{StaticResource EclipseTextBoxStyle}"
-                                                     Text="{Binding NewScenarioName, UpdateSourceTrigger=PropertyChanged}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,8">
-                                            <TextBlock Text="Process Name (e.g. cs2)" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                                            <TextBox Style="{StaticResource EclipseTextBoxStyle}"
-                                                     Text="{Binding NewScenarioProcess, UpdateSourceTrigger=PropertyChanged}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0">
-                                            <TextBlock Text="Performance Mode" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                                            <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
-                                                      ItemsSource="{StaticResource ScenarioPerformanceModes}"
-                                                      SelectedItem="{Binding NewScenarioMode, Mode=TwoWay}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,8,0">
-                                            <TextBlock Text="Theme Preset" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                                            <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
-                                                      ItemsSource="{StaticResource ScenarioThemePresets}"
-                                                      SelectedItem="{Binding NewScenarioTheme, Mode=TwoWay}" />
-                                        </StackPanel>
-
-                                        <Button Grid.Row="1" Grid.Column="2"
-                                                Content="Add Rule"
-                                                VerticalAlignment="Bottom"
-                                                Style="{StaticResource CrimsonPrimaryButtonStyle}"
-                                                Command="{Binding AddScenarioCommand}" />
-                                    </Grid>
-                                </Border>
-
-                                <!-- Scenarios List -->
-                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding Scenarios}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{DynamicResource BgInsetBrush}"
-                                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="10"
-                                                        Padding="12,10"
-                                                        Margin="0,0,0,8">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <CheckBox Grid.Column="0"
-                                                                  Style="{StaticResource EclipseToggleStyle}"
-                                                                  IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                                                  VerticalAlignment="Center"
-                                                                  Margin="0,0,4,0" />
-
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding ProcessName, StringFormat={}{0}.exe}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11.5" />
-                                                        </StackPanel>
-
-                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
-                                                            <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding PerformanceMode}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="Medium" />
-                                                            </Border>
-                                                            <Border Background="{DynamicResource AccentTagBgBrush}" BorderBrush="{DynamicResource AccentTagBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3">
-                                                                <TextBlock Text="{Binding ThemePreset}" Foreground="{DynamicResource AccentTagFgBrush}" FontSize="11" FontWeight="Medium" />
-                                                            </Border>
-                                                        </StackPanel>
-
-                                                        <Button Grid.Column="3"
-                                                                Content="✕"
-                                                                Style="{StaticResource ChromeIconButtonStyle}"
-                                                                ToolTip="Remove Scenario"
-                                                                Command="{Binding DataContext.RemoveScenarioCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
+                        <!-- Sub-tab Capsule Switcher: Scenarios & Logs | Appearance / Palette -->
+                        <Border Grid.Row="0"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,12"
+                                Background="{DynamicResource BgNavBarBrush}"
+                                BorderBrush="{DynamicResource BorderControlBrush}"
+                                BorderThickness="1"
+                                CornerRadius="20"
+                                Padding="4">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ScenariosSubTabRadio"
+                                             Content="Scenarios &amp; Logs"
+                                             GroupName="ScenariosSubNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             FontSize="12.5"
+                                             Padding="16,6"
+                                             IsChecked="{Binding ScenariosSubTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Scenarios, Mode=TwoWay}" />
+                                <RadioButton x:Name="AppearanceSubTabRadio"
+                                             Content="Appearance / Palette"
+                                             GroupName="ScenariosSubNav"
+                                             Style="{StaticResource NavPillStyle}"
+                                             FontSize="12.5"
+                                             Padding="16,6"
+                                             Margin="4,0,0,0"
+                                             IsChecked="{Binding ScenariosSubTab, Converter={StaticResource StringEqualsBool}, ConverterParameter=Appearance, Mode=TwoWay}" />
+                            </StackPanel>
                         </Border>
 
-                        <!-- Right: Automation Toggles + Diagnostic Logs -->
-                        <Grid Grid.Column="1">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
+                        <!-- Sub-tab 1: Scenarios & Logs -->
+                        <Grid Grid.Row="1"
+                              Visibility="{Binding ScenariosSubTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Scenarios}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                            <!-- System & Automation Toggles -->
-                            <Border Grid.Row="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <TextBlock Text="AUTOMATION &amp; SYSTEM BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,12" />
-                                    <CheckBox Content="Auto AC / Battery Profile (Turbo on AC, Silent on Battery)"
-                                              Style="{StaticResource EclipseToggleStyle}"
-                                              Margin="0,0,0,10"
-                                              IsChecked="{Binding AutoAcBatteryScenario, Mode=TwoWay}" />
-                                    <CheckBox Content="Auto Display Refresh Rate (Max Hz on AC, 60 Hz on Battery)"
-                                              Style="{StaticResource EclipseToggleStyle}"
-                                              Margin="0,0,0,10"
-                                              IsChecked="{Binding AutoRefreshSwitch, Mode=TwoWay}" />
-                                    <CheckBox Content="Start Eclipse with Windows (Minimized)"
-                                              Style="{StaticResource EclipseToggleStyle}"
-                                              Margin="0,0,0,10"
-                                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
-                                    <CheckBox Content="Minimize to System Tray on Close"
-                                              Style="{StaticResource EclipseToggleStyle}"
-                                              IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Diagnostic Logs -->
-                            <Border Grid.Row="1" Style="{StaticResource EclipseCardStyle}">
+                            <!-- Left: Game Scenarios List + Add Scenario Form -->
+                            <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
                                 <Grid>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
 
-                                    <Grid Grid.Row="0" Margin="0,0,0,8">
-                                        <TextBlock Text="DIAGNOSTIC LOGS (ATKACPI / HID / SENSORS)" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
-                                        <Button Content="Export Diagnostics"
-                                                HorizontalAlignment="Right"
-                                                Style="{StaticResource EclipsePillButtonStyle}"
-                                                Padding="10,4"
-                                                FontSize="11"
-                                                Command="{Binding ExportDiagnosticsCommand}" />
-                                    </Grid>
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                                        <TextBlock Text="GAME &amp; APP SCENARIO PROFILES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                        <TextBlock Text="Auto-switch Performance &amp; Theme when process runs" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                    </StackPanel>
 
+                                    <!-- Add Scenario Form -->
                                     <Border Grid.Row="1"
-                                            Background="{DynamicResource BgLogBrush}"
-                                            BorderBrush="{DynamicResource BorderDividerBrush}"
+                                            Background="{DynamicResource BgInsetBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
-                                            Padding="8">
-                                        <ListBox ItemsSource="{Binding DiagnosticLogs}"
-                                                 Background="Transparent"
-                                                 BorderThickness="0"
-                                                 Foreground="{DynamicResource TextSecondaryBrush}"
-                                                 FontFamily="Consolas"
-                                                 FontSize="11"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                            <ListBox.ItemContainerStyle>
-                                                <Style TargetType="ListBoxItem">
-                                                    <Setter Property="Padding" Value="4,2" />
-                                                    <Setter Property="Background" Value="Transparent" />
-                                                    <Setter Property="BorderThickness" Value="0" />
-                                                    <Setter Property="Focusable" Value="False" />
-                                                </Style>
-                                            </ListBox.ItemContainerStyle>
-                                        </ListBox>
+                                            CornerRadius="10"
+                                            Padding="12"
+                                            Margin="0,0,0,12">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
+                                                <TextBlock Text="Profile Name" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <TextBox Style="{StaticResource EclipseTextBoxStyle}"
+                                                         Text="{Binding NewScenarioName, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                                                <TextBlock Text="Process Name (e.g. cs2)" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <TextBox Style="{StaticResource EclipseTextBoxStyle}"
+                                                         Text="{Binding NewScenarioProcess, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="Performance Mode" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
+                                                          ItemsSource="{StaticResource ScenarioPerformanceModes}"
+                                                          SelectedItem="{Binding NewScenarioMode, Mode=TwoWay}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,8,0">
+                                                <TextBlock Text="Theme Preset" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <ComboBox Style="{StaticResource EclipseComboBoxStyle}"
+                                                          ItemsSource="{StaticResource ScenarioThemePresets}"
+                                                          SelectedItem="{Binding NewScenarioTheme, Mode=TwoWay}" />
+                                            </StackPanel>
+
+                                            <Button Grid.Row="1" Grid.Column="2"
+                                                    Content="Add Rule"
+                                                    VerticalAlignment="Bottom"
+                                                    Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                    Command="{Binding AddScenarioCommand}" />
+                                        </Grid>
                                     </Border>
+
+                                    <!-- Scenarios List -->
+                                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding Scenarios}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource BgInsetBrush}"
+                                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="10"
+                                                            Padding="12,10"
+                                                            Margin="0,0,0,8">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <CheckBox Grid.Column="0"
+                                                                      Style="{StaticResource EclipseToggleStyle}"
+                                                                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0,0,4,0" />
+
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding ProcessName, StringFormat={}{0}.exe}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11.5" />
+                                                            </StackPanel>
+
+                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,10,0">
+                                                                <Border Background="{DynamicResource BgBadgeBrush}" BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                                                                    <TextBlock Text="{Binding PerformanceMode}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="Medium" />
+                                                                </Border>
+                                                                <Border Background="{DynamicResource AccentTagBgBrush}" BorderBrush="{DynamicResource AccentTagBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                                    <TextBlock Text="{Binding ThemePreset}" Foreground="{DynamicResource AccentTagFgBrush}" FontSize="11" FontWeight="Medium" />
+                                                                </Border>
+                                                            </StackPanel>
+
+                                                            <Button Grid.Column="3"
+                                                                    Content="✕"
+                                                                    Style="{StaticResource ChromeIconButtonStyle}"
+                                                                    ToolTip="Remove Scenario"
+                                                                    Command="{Binding DataContext.RemoveScenarioCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
                                 </Grid>
                             </Border>
+
+                            <!-- Right: Automation Toggles + Diagnostic Logs -->
+                            <Grid Grid.Column="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- System & Automation Toggles -->
+                                <Border Grid.Row="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="AUTOMATION &amp; SYSTEM BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,12" />
+                                        <CheckBox Content="Auto AC / Battery Profile (Turbo on AC, Silent on Battery)"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  Margin="0,0,0,10"
+                                                  IsChecked="{Binding AutoAcBatteryScenario, Mode=TwoWay}" />
+                                        <CheckBox Content="Auto Display Refresh Rate (Max Hz on AC, 60 Hz on Battery)"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  Margin="0,0,0,10"
+                                                  IsChecked="{Binding AutoRefreshSwitch, Mode=TwoWay}" />
+                                        <CheckBox Content="Start Eclipse with Windows (Minimized)"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  Margin="0,0,0,10"
+                                                  IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                                        <CheckBox Content="Minimize to System Tray on Close"
+                                                  Style="{StaticResource EclipseToggleStyle}"
+                                                  IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Diagnostic Logs -->
+                                <Border Grid.Row="1" Style="{StaticResource EclipseCardStyle}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                                            <TextBlock Text="DIAGNOSTIC LOGS (ATKACPI / HID / SENSORS)" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                                            <Button Content="Export Diagnostics"
+                                                    HorizontalAlignment="Right"
+                                                    Style="{StaticResource EclipsePillButtonStyle}"
+                                                    Padding="10,4"
+                                                    FontSize="11"
+                                                    Command="{Binding ExportDiagnosticsCommand}" />
+                                        </Grid>
+
+                                        <Border Grid.Row="1"
+                                                Background="{DynamicResource BgLogBrush}"
+                                                BorderBrush="{DynamicResource BorderDividerBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="8">
+                                            <ListBox ItemsSource="{Binding DiagnosticLogs}"
+                                                     Background="Transparent"
+                                                     BorderThickness="0"
+                                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                                     FontFamily="Consolas"
+                                                     FontSize="11"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Padding" Value="4,2" />
+                                                        <Setter Property="Background" Value="Transparent" />
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Setter Property="Focusable" Value="False" />
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                            </ListBox>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </Grid>
+
+                        <!-- Sub-tab 2: Appearance / Two-Color UI Palette Studio -->
+                        <ScrollViewer Grid.Row="1"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding ScenariosSubTab, Converter={StaticResource StringEqualsVisibility}, ConverterParameter=Appearance}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left Column: Target Switcher + Native Eclipse Color Picker + HSV/RGB + Swatches + HEX -->
+                                <Border Grid.Column="0" Style="{StaticResource EclipseCardStyle}" Margin="0,0,14,0">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="TWO-COLOR INTERFACE PALETTE" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                                <TextBlock Text="Customize Primary Background &amp; Accent Glows" Style="{StaticResource CardTitleStyle}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button x:Name="ResetUiPaletteButton"
+                                                    Content="Reset Default"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    Style="{StaticResource EclipsePillButtonStyle}"
+                                                    Padding="12,5"
+                                                    FontSize="11.5"
+                                                    ToolTip="Reset palette to Eclipse default (#0C0E13 / #F20D2F)"
+                                                    Command="{Binding ResetUiPaletteCommand}" />
+                                        </Grid>
+
+                                        <!-- Target Switcher: Primary vs Accent -->
+                                        <UniformGrid Columns="2" Margin="0,0,0,12">
+                                            <RadioButton x:Name="PrimaryTargetRadio"
+                                                         GroupName="PaletteTargetGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Margin="0,0,8,0"
+                                                         Padding="12,9"
+                                                         IsChecked="{Binding SelectedPaletteTarget, Converter={StaticResource StringEqualsBool}, ConverterParameter=Primary, Mode=TwoWay}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="18" Height="18" CornerRadius="9"
+                                                            Background="{Binding PrimaryPreviewBrush}"
+                                                            BorderBrush="{DynamicResource BorderHoverBrush}"
+                                                            BorderThickness="1.5"
+                                                            Margin="0,0,10,0"
+                                                            VerticalAlignment="Center" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="Primary Color" FontSize="12.5" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding PrimaryUiColorHex}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </RadioButton>
+
+                                            <RadioButton x:Name="AccentTargetRadio"
+                                                         GroupName="PaletteTargetGroup"
+                                                         Style="{StaticResource SegmentedRadioStyle}"
+                                                         Padding="12,9"
+                                                         IsChecked="{Binding SelectedPaletteTarget, Converter={StaticResource StringEqualsBool}, ConverterParameter=Accent, Mode=TwoWay}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="18" Height="18" CornerRadius="9"
+                                                            Background="{Binding AccentPreviewBrush}"
+                                                            BorderBrush="{DynamicResource BorderHoverBrush}"
+                                                            BorderThickness="1.5"
+                                                            Margin="0,0,10,0"
+                                                            VerticalAlignment="Center" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="Accent Color" FontSize="12.5" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding AccentUiColorHex}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </RadioButton>
+                                        </UniformGrid>
+
+                                        <!-- Native Eclipse 2D Saturation/Value & Hue Picker -->
+                                        <controls:EclipseColorPicker x:Name="PaletteColorPicker"
+                                                                     Hue="{Binding PickerHue, Mode=TwoWay}"
+                                                                     Saturation="{Binding PickerSaturation, Mode=TwoWay}"
+                                                                     Value="{Binding PickerValue, Mode=TwoWay}"
+                                                                     DragCompletedCommand="{Binding CommitUiPaletteSaveCommand}"
+                                                                     Margin="0,0,0,12" />
+
+                                        <!-- Fine HSV + RGB Sliders -->
+                                        <Border Background="{DynamicResource BgInsetBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="12,10"
+                                                Margin="0,0,0,12">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="14" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- HSV Sliders -->
+                                                <StackPanel Grid.Column="0">
+                                                    <Grid>
+                                                        <TextBlock Text="Hue" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerHue, StringFormat={}{0:0}°}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="359.9" TickFrequency="1"
+                                                            Value="{Binding PickerHue, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+
+                                                    <Grid Margin="0,4,0,0">
+                                                        <TextBlock Text="Saturation" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerSaturation, StringFormat={}{0:0}%}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="100" TickFrequency="1"
+                                                            Value="{Binding PickerSaturation, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+
+                                                    <Grid Margin="0,4,0,0">
+                                                        <TextBlock Text="Brightness" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerValue, StringFormat={}{0:0}%}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="100" TickFrequency="1"
+                                                            Value="{Binding PickerValue, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+                                                </StackPanel>
+
+                                                <!-- RGB Sliders -->
+                                                <StackPanel Grid.Column="2">
+                                                    <Grid>
+                                                        <TextBlock Text="Red" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerRed}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="255" TickFrequency="1"
+                                                            Value="{Binding PickerRed, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+
+                                                    <Grid Margin="0,4,0,0">
+                                                        <TextBlock Text="Green" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerGreen}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="255" TickFrequency="1"
+                                                            Value="{Binding PickerGreen, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+
+                                                    <Grid Margin="0,4,0,0">
+                                                        <TextBlock Text="Blue" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding PickerBlue}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <Slider Style="{StaticResource EclipseSliderStyle}" Minimum="0" Maximum="255" TickFrequency="1"
+                                                            Value="{Binding PickerBlue, Mode=TwoWay}" PreviewMouseLeftButtonUp="OnPaletteSliderMouseUp" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Contextual Quick Swatches -->
+                                        <TextBlock Text="{Binding ActiveTargetTitle, StringFormat=QUICK SWATCHES • {0}}" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding ActiveTargetSwatches}" Margin="0,0,0,12">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource SwatchButtonStyle}"
+                                                            Background="{Binding Brush}"
+                                                            ToolTip="{Binding Tooltip}"
+                                                            Command="{Binding DataContext.SelectPaletteSwatchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding Hex}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- Dual HEX Inputs + Apply Button -->
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="Primary HEX" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <TextBox x:Name="PrimaryHexTextBox"
+                                                         Style="{StaticResource EclipseTextBoxStyle}"
+                                                         Text="{Binding PrimaryUiColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                                         KeyDown="OnPaletteHexKeyDown" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                <TextBlock Text="Accent HEX" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                                <TextBox x:Name="AccentHexTextBox"
+                                                         Style="{StaticResource EclipseTextBoxStyle}"
+                                                         Text="{Binding AccentUiColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                                         KeyDown="OnPaletteHexKeyDown" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="2"
+                                                    Content="Apply HEX"
+                                                    VerticalAlignment="Bottom"
+                                                    Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                    Command="{Binding ApplyCustomUiColorsCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Right Column: Quick Palette Presets + Sync Toggle + Live Preview -->
+                                <StackPanel Grid.Column="1">
+                                    <!-- Quick Palette Presets -->
+                                    <Border Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="CURATED PALETTE PRESETS" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,10" />
+                                            <ItemsControl ItemsSource="{Binding UiPalettePresets}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Columns="2" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <RadioButton GroupName="UiPalettePresetGroup"
+                                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                                     Margin="0,0,8,8"
+                                                                     Padding="10,9"
+                                                                     HorizontalContentAlignment="Left"
+                                                                     Command="{Binding DataContext.SelectUiPalettePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                     CommandParameter="{Binding Id}">
+                                                            <RadioButton.IsChecked>
+                                                                <MultiBinding Converter="{StaticResource EqualsMulti}" Mode="OneWay">
+                                                                    <Binding Path="Id" />
+                                                                    <Binding Path="DataContext.ActivePalettePresetId" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                                </MultiBinding>
+                                                            </RadioButton.IsChecked>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Grid Width="26" Height="16" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                                    <Ellipse Width="14" Height="14" HorizontalAlignment="Left"
+                                                                             Fill="{Binding PrimaryPreviewBrush}"
+                                                                             Stroke="{DynamicResource BorderHoverBrush}" StrokeThickness="1" />
+                                                                    <Ellipse Width="14" Height="14" HorizontalAlignment="Right"
+                                                                             Fill="{Binding AccentPreviewBrush}"
+                                                                             Stroke="{DynamicResource TextStrongBrush}" StrokeThickness="1" />
+                                                                </Grid>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource LunarMutedBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </RadioButton>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Aura Sync Behavior -->
+                                    <Border Style="{StaticResource EclipseCardStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="PALETTE SYNC BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,8" />
+                                            <CheckBox Content="Sync UI Accent when Aura Theme Preset changes"
+                                                      Style="{StaticResource EclipseToggleStyle}"
+                                                      IsChecked="{Binding SyncAppAccentWithAuraPreset, Mode=TwoWay}" />
+                                            <TextBlock Text="When off, keyboard Aura presets and game scenarios leave your custom window design untouched."
+                                                       Foreground="{DynamicResource LunarMutedBrush}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,7,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Live Mini UI Preview -->
+                                    <Border Style="{StaticResource EclipseCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="LIVE INTERFACE PREVIEW" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,10" />
+                                            <Border Background="{DynamicResource BgObsidianBrush}"
+                                                    BorderBrush="{DynamicResource WindowBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="12"
+                                                    Padding="12">
+                                                <Border Background="{DynamicResource CardSurfaceBrush}"
+                                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="10"
+                                                        Padding="12">
+                                                    <StackPanel>
+                                                        <Grid Margin="0,0,0,10">
+                                                            <StackPanel>
+                                                                <TextBlock Text="ECLIPSE PREVIEW" Foreground="{DynamicResource LunarWhiteBrush}" FontSize="13" FontWeight="SemiBold" />
+                                                                <TextBlock Text="Adaptive contrast &amp; accent harmony" Foreground="{DynamicResource LunarMutedBrush}" FontSize="11" />
+                                                            </StackPanel>
+                                                            <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                    Background="{DynamicResource AccentTagBgBrush}"
+                                                                    BorderBrush="{DynamicResource AccentTagBorderBrush}"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="6"
+                                                                    Padding="8,3">
+                                                                <TextBlock Text="ACTIVE" Foreground="{DynamicResource AccentTagFgBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                                                            </Border>
+                                                        </Grid>
+
+                                                        <Slider Style="{StaticResource EclipseSliderStyle}"
+                                                                Minimum="0" Maximum="100" Value="68"
+                                                                IsHitTestVisible="False"
+                                                                Margin="0,0,0,10" />
+
+                                                        <Grid>
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Content="Primary Action"
+                                                                        Style="{StaticResource CrimsonPrimaryButtonStyle}"
+                                                                        Padding="10,5" FontSize="11.5" Margin="0,0,8,0"
+                                                                        IsHitTestVisible="False" />
+                                                                <Button Content="Secondary"
+                                                                        Style="{StaticResource EclipsePillButtonStyle}"
+                                                                        Padding="10,5" FontSize="11.5"
+                                                                        IsHitTestVisible="False" />
+                                                            </StackPanel>
+                                                            <CheckBox Content="Sync"
+                                                                      HorizontalAlignment="Right"
+                                                                      Style="{StaticResource EclipseToggleStyle}"
+                                                                      IsChecked="True"
+                                                                      IsHitTestVisible="False" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
 

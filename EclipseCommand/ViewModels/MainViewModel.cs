@@ -21,10 +21,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private readonly DispatcherTimer _telemetryTimer;
     private readonly DispatcherTimer _scenarioTimer;
+    private readonly DispatcherTimer _paletteSaveTimer;
     private readonly bool _timersEnabled;
     private readonly List<TelemetrySample> _history = new(64);
 
     private bool _isUiVisible = true;
+    private bool _isSyncingPaletteFields;
+    private bool _hasPendingPaletteSave;
     private bool? _lastAcState;
     private string? _activeMatchedScenarioId;
     private PerformanceMode? _scenarioSavedPerformanceMode;
@@ -159,9 +162,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private PerformanceMode _newScenarioMode = PerformanceMode.Turbo;
     [ObservableProperty] private ThemePresetId _newScenarioTheme = ThemePresetId.BloodMoon;
 
-    // Theme Accent Colors (dynamic with Blood Moon / Sumi-e Mist / Crimson Field)
+    // Theme Accent Colors & Customizable UI Palette
     [ObservableProperty] private Color _windowUnderglowColor = Color.FromRgb(0xF2, 0x0D, 0x2F);
     [ObservableProperty] private string _statusBannerMessage = "Synchronized with ASUS Hardware";
+    [ObservableProperty] private string _scenariosSubTab = "Scenarios";
+    [ObservableProperty] private string _selectedPaletteTarget = "Accent";
+    [ObservableProperty] private string _primaryUiColorHex = ThemePaletteService.DefaultPrimaryHex;
+    [ObservableProperty] private string _accentUiColorHex = ThemePaletteService.DefaultAccentHex;
+    [ObservableProperty] private SolidColorBrush _primaryPreviewBrush = CreateFrozenSolidBrush(ThemePaletteService.DefaultPrimaryColor);
+    [ObservableProperty] private SolidColorBrush _accentPreviewBrush = CreateFrozenSolidBrush(ThemePaletteService.DefaultAccentColor);
+    [ObservableProperty] private bool _syncAppAccentWithAuraPreset;
+    [ObservableProperty] private double _pickerHue = 351;
+    [ObservableProperty] private double _pickerSaturation = 95;
+    [ObservableProperty] private double _pickerValue = 95;
+    [ObservableProperty] private int _pickerRed = 0xF2;
+    [ObservableProperty] private int _pickerGreen = 0x0D;
+    [ObservableProperty] private int _pickerBlue = 0x2F;
+    [ObservableProperty] private string? _activePalettePresetId = "obsidian-crimson";
+    [ObservableProperty] private IReadOnlyList<PaletteSwatch> _activeTargetSwatches = ThemePaletteService.AccentSwatches;
+
+    public IReadOnlyList<UiPalettePreset> UiPalettePresets => ThemePaletteService.Presets;
+    public bool IsEditingPrimaryTarget => string.Equals(SelectedPaletteTarget, "Primary", StringComparison.OrdinalIgnoreCase);
+    public string ActiveTargetTitle => IsEditingPrimaryTarget ? "Primary (Background & Surfaces)" : "Accent (Controls, Rings & Glows)";
 
     public ObservableCollection<int> AvailableRefreshRates { get; } = new();
     public ObservableCollection<ScenarioRule> Scenarios { get; } = new();
@@ -216,6 +238,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _scenarioTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _scenarioTimer.Tick += (_, _) => EvaluateScenarios();
+
+        _paletteSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _paletteSaveTimer.Tick += (_, _) => CommitPaletteSave();
 
         if (startTimers)
         {
@@ -305,7 +330,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var initialPalette = ThemePaletteService.BuildPalette(_config.PrimaryUiHexColor, _config.AccentUiHexColor);
         _config.PrimaryUiHexColor = initialPalette.PrimaryHex;
         _config.AccentUiHexColor = initialPalette.AccentHex;
+        _primaryUiColorHex = initialPalette.PrimaryHex;
+        _accentUiColorHex = initialPalette.AccentHex;
+        _primaryPreviewBrush = CreateFrozenSolidBrush(initialPalette.PrimaryColor);
+        _accentPreviewBrush = CreateFrozenSolidBrush(initialPalette.AccentColor);
+        _syncAppAccentWithAuraPreset = _config.SyncAppAccentWithAuraPreset;
         _windowUnderglowColor = initialPalette.AccentColor;
+        _activePalettePresetId = FindMatchingPresetId(initialPalette.PrimaryHex, initialPalette.AccentHex);
+        _isSyncingPaletteFields = true;
+        try
+        {
+            SyncPickerFieldsFromCurrentTarget(initialPalette);
+        }
+        finally
+        {
+            _isSyncingPaletteFields = false;
+        }
         ApplyResourcesIfAvailable(initialPalette);
 #pragma warning restore MVVMTK0034
     }
@@ -652,6 +692,57 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void Navigate(string tab) => ActiveTab = tab;
+
+    [RelayCommand]
+    private void NavigateScenariosSubTab(string subTab) => ScenariosSubTab = subTab;
+
+    [RelayCommand]
+    private void SelectUiPalettePreset(string presetId)
+    {
+        var preset = ThemePaletteService.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+        if (preset is null)
+            return;
+
+        ApplyAndPersistPalette(preset.PrimaryHex, preset.AccentHex, $"UI Palette: {preset.Title}");
+    }
+
+    [RelayCommand]
+    private void SelectPaletteSwatch(string hex)
+    {
+        if (!ThemePaletteService.TryParseHexColor(hex, out Color color))
+            return;
+
+        string normalized = ThemePaletteService.FormatHex(color);
+        if (IsEditingPrimaryTarget)
+            ApplyAndPersistPalette(normalized, _config.AccentUiHexColor, $"Primary Color: {normalized}");
+        else
+            ApplyAndPersistPalette(_config.PrimaryUiHexColor, normalized, $"Accent Color: {normalized}");
+    }
+
+    [RelayCommand]
+    private void ApplyCustomUiColors()
+    {
+        string primary = ThemePaletteService.TryParseHexColor(PrimaryUiColorHex, out Color pColor)
+            ? ThemePaletteService.FormatHex(pColor)
+            : _config.PrimaryUiHexColor;
+        string accent = ThemePaletteService.TryParseHexColor(AccentUiColorHex, out Color aColor)
+            ? ThemePaletteService.FormatHex(aColor)
+            : _config.AccentUiHexColor;
+
+        ApplyAndPersistPalette(primary, accent, $"UI Palette Applied ({primary} / {accent})");
+    }
+
+    [RelayCommand]
+    private void ResetUiPalette()
+    {
+        ApplyAndPersistPalette(
+            ThemePaletteService.DefaultPrimaryHex,
+            ThemePaletteService.DefaultAccentHex,
+            "UI Palette reset to Eclipse default (#0C0E13 / #F20D2F)");
+    }
+
+    [RelayCommand]
+    public void CommitUiPaletteSave() => CommitPaletteSave();
 
     [RelayCommand]
     public void SetPerformanceMode(PerformanceMode mode)
@@ -1046,6 +1137,200 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         UpdateTelemetryTimerState();
     }
 
+    partial void OnSelectedPaletteTargetChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsEditingPrimaryTarget));
+        OnPropertyChanged(nameof(ActiveTargetTitle));
+        ActiveTargetSwatches = IsEditingPrimaryTarget
+            ? ThemePaletteService.PrimarySwatches
+            : ThemePaletteService.AccentSwatches;
+
+        var palette = ThemePaletteService.BuildPalette(_config.PrimaryUiHexColor, _config.AccentUiHexColor);
+        _isSyncingPaletteFields = true;
+        try
+        {
+            SyncPickerFieldsFromCurrentTarget(palette);
+        }
+        finally
+        {
+            _isSyncingPaletteFields = false;
+        }
+    }
+
+    partial void OnSyncAppAccentWithAuraPresetChanged(bool value)
+    {
+        _config.SyncAppAccentWithAuraPreset = value;
+        SaveConfig();
+    }
+
+    partial void OnPrimaryUiColorHexChanged(string value)
+    {
+        if (_isSyncingPaletteFields)
+            return;
+
+        if (TryParseCompleteHex(value, out Color parsed))
+        {
+            string normalized = ThemePaletteService.FormatHex(parsed);
+            ApplyAndPersistPalette(normalized, _config.AccentUiHexColor, statusMessage: null, preservePrimaryText: true);
+        }
+    }
+
+    partial void OnAccentUiColorHexChanged(string value)
+    {
+        if (_isSyncingPaletteFields)
+            return;
+
+        if (TryParseCompleteHex(value, out Color parsed))
+        {
+            string normalized = ThemePaletteService.FormatHex(parsed);
+            ApplyAndPersistPalette(_config.PrimaryUiHexColor, normalized, statusMessage: null, preserveAccentText: true);
+        }
+    }
+
+    partial void OnPickerHueChanged(double value) => UpdatePaletteFromHsvChange();
+    partial void OnPickerSaturationChanged(double value) => UpdatePaletteFromHsvChange();
+    partial void OnPickerValueChanged(double value) => UpdatePaletteFromHsvChange();
+
+    partial void OnPickerRedChanged(int value) => UpdatePaletteFromRgbChange();
+    partial void OnPickerGreenChanged(int value) => UpdatePaletteFromRgbChange();
+    partial void OnPickerBlueChanged(int value) => UpdatePaletteFromRgbChange();
+
+    private void UpdatePaletteFromHsvChange()
+    {
+        if (_isSyncingPaletteFields)
+            return;
+
+        Color color = ThemePaletteService.HsvToColor(PickerHue, PickerSaturation / 100.0, PickerValue / 100.0);
+        ApplyLivePickerColor(color, syncHsv: false, syncRgb: true);
+    }
+
+    private void UpdatePaletteFromRgbChange()
+    {
+        if (_isSyncingPaletteFields)
+            return;
+
+        Color color = Color.FromRgb(
+            (byte)Math.Clamp(PickerRed, 0, 255),
+            (byte)Math.Clamp(PickerGreen, 0, 255),
+            (byte)Math.Clamp(PickerBlue, 0, 255));
+        ApplyLivePickerColor(color, syncHsv: true, syncRgb: false);
+    }
+
+    private void ApplyLivePickerColor(Color color, bool syncHsv, bool syncRgb)
+    {
+        string hex = ThemePaletteService.FormatHex(color);
+        string primaryHex = IsEditingPrimaryTarget ? hex : _config.PrimaryUiHexColor;
+        string accentHex = IsEditingPrimaryTarget ? _config.AccentUiHexColor : hex;
+
+        _config.PrimaryUiHexColor = primaryHex;
+        _config.AccentUiHexColor = accentHex;
+
+        var palette = ThemePaletteService.BuildPalette(primaryHex, accentHex);
+
+        _isSyncingPaletteFields = true;
+        try
+        {
+            PrimaryUiColorHex = palette.PrimaryHex;
+            AccentUiColorHex = palette.AccentHex;
+            PrimaryPreviewBrush = CreateFrozenSolidBrush(palette.PrimaryColor);
+            AccentPreviewBrush = CreateFrozenSolidBrush(palette.AccentColor);
+            ActivePalettePresetId = FindMatchingPresetId(palette.PrimaryHex, palette.AccentHex);
+
+            if (syncHsv)
+            {
+                ThemePaletteService.ColorToHsv(color, out double h, out double s, out double v);
+                PickerHue = Math.Round(h, 1);
+                PickerSaturation = Math.Round(s * 100.0, 1);
+                PickerValue = Math.Round(v * 100.0, 1);
+            }
+
+            if (syncRgb)
+            {
+                PickerRed = color.R;
+                PickerGreen = color.G;
+                PickerBlue = color.B;
+            }
+        }
+        finally
+        {
+            _isSyncingPaletteFields = false;
+        }
+
+        WindowUnderglowColor = palette.AccentColor;
+        ApplyResourcesIfAvailable(palette);
+        SchedulePaletteSave();
+    }
+
+    private void ApplyAndPersistPalette(
+        string? primaryHex,
+        string? accentHex,
+        string? statusMessage,
+        bool preservePrimaryText = false,
+        bool preserveAccentText = false)
+    {
+        var palette = ThemePaletteService.BuildPalette(primaryHex, accentHex);
+        _config.PrimaryUiHexColor = palette.PrimaryHex;
+        _config.AccentUiHexColor = palette.AccentHex;
+
+        _isSyncingPaletteFields = true;
+        try
+        {
+            if (!preservePrimaryText)
+                PrimaryUiColorHex = palette.PrimaryHex;
+            if (!preserveAccentText)
+                AccentUiColorHex = palette.AccentHex;
+
+            PrimaryPreviewBrush = CreateFrozenSolidBrush(palette.PrimaryColor);
+            AccentPreviewBrush = CreateFrozenSolidBrush(palette.AccentColor);
+            ActivePalettePresetId = FindMatchingPresetId(palette.PrimaryHex, palette.AccentHex);
+            SyncPickerFieldsFromCurrentTarget(palette);
+        }
+        finally
+        {
+            _isSyncingPaletteFields = false;
+        }
+
+        WindowUnderglowColor = palette.AccentColor;
+        ApplyResourcesIfAvailable(palette);
+
+        if (!string.IsNullOrWhiteSpace(statusMessage))
+            StatusBannerMessage = statusMessage;
+
+        _paletteSaveTimer.Stop();
+        _hasPendingPaletteSave = false;
+        SaveConfig();
+    }
+
+    private void SyncPickerFieldsFromCurrentTarget(ThemePalette palette)
+    {
+        Color target = IsEditingPrimaryTarget ? palette.PrimaryColor : palette.AccentColor;
+        ThemePaletteService.ColorToHsv(target, out double h, out double s, out double v);
+
+        PickerHue = Math.Round(h, 1);
+        PickerSaturation = Math.Round(s * 100.0, 1);
+        PickerValue = Math.Round(v * 100.0, 1);
+        PickerRed = target.R;
+        PickerGreen = target.G;
+        PickerBlue = target.B;
+    }
+
+    private void SchedulePaletteSave()
+    {
+        _hasPendingPaletteSave = true;
+        _paletteSaveTimer.Stop();
+        _paletteSaveTimer.Start();
+    }
+
+    internal void CommitPaletteSave()
+    {
+        _paletteSaveTimer.Stop();
+        if (!_hasPendingPaletteSave)
+            return;
+
+        _hasPendingPaletteSave = false;
+        SaveConfig();
+    }
+
     private void UpdateThemeUnderglow(ThemePresetId id)
     {
         if (!_config.SyncAppAccentWithAuraPreset)
@@ -1053,8 +1338,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var def = ThemePresets.First(p => p.Id == id);
         string accentHex = ThemePaletteService.FormatHex(def.PrimaryAccent);
-        _config.AccentUiHexColor = accentHex;
-        ApplyUiPalette(_config.PrimaryUiHexColor, accentHex);
+        ApplyAndPersistPalette(_config.PrimaryUiHexColor, accentHex, statusMessage: null);
     }
 
     internal void ApplyUiPalette(string? primaryHex, string? accentHex)
@@ -1069,6 +1353,31 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var resources = System.Windows.Application.Current?.Resources;
         if (resources is not null)
             ThemePaletteService.ApplyToResources(resources, palette);
+    }
+
+    private static string? FindMatchingPresetId(string primaryHex, string accentHex) =>
+        ThemePaletteService.Presets.FirstOrDefault(p =>
+            string.Equals(p.PrimaryHex, primaryHex, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(p.AccentHex, accentHex, StringComparison.OrdinalIgnoreCase))?.Id;
+
+    private static bool TryParseCompleteHex(string? hex, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(hex))
+            return false;
+
+        string trimmed = hex.Trim();
+        if (trimmed.StartsWith('#'))
+            trimmed = trimmed[1..];
+
+        return trimmed.Length == 6 && ThemePaletteService.TryParseHexColor(trimmed, out color);
+    }
+
+    private static SolidColorBrush CreateFrozenSolidBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void PushAuraToHardware()
@@ -1119,6 +1428,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _telemetryTimer.Stop();
         _scenarioTimer.Stop();
+        CommitPaletteSave();
         _monitor.Dispose();
         _acpi.Dispose();
     }

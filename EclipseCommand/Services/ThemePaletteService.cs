@@ -10,7 +10,30 @@ public sealed record UiPalettePreset(
     string Subtitle,
     string PrimaryHex,
     string AccentHex,
-    bool IsLightTheme = false);
+    bool IsLightTheme = false)
+{
+    public SolidColorBrush PrimaryPreviewBrush { get; } = CreateFrozenSwatchBrush(PrimaryHex);
+    public SolidColorBrush AccentPreviewBrush { get; } = CreateFrozenSwatchBrush(AccentHex);
+
+    private static SolidColorBrush CreateFrozenSwatchBrush(string hex)
+    {
+        var brush = new SolidColorBrush(ThemePaletteService.ParseHexOrDefault(hex, Colors.Black));
+        brush.Freeze();
+        return brush;
+    }
+}
+
+public sealed record PaletteSwatch(string Hex, string Tooltip)
+{
+    public SolidColorBrush Brush { get; } = CreateFrozenBrush(Hex);
+
+    private static SolidColorBrush CreateFrozenBrush(string hex)
+    {
+        var brush = new SolidColorBrush(ThemePaletteService.ParseHexOrDefault(hex, Colors.Black));
+        brush.Freeze();
+        return brush;
+    }
+}
 
 public sealed class ThemePalette
 {
@@ -144,6 +167,30 @@ public static class ThemePaletteService
         new("graphite-emerald", "Graphite & Emerald", "Tactical Jade", "#111816", "#10B981"),
         new("slate-amber", "Slate & Amber", "Solar Forge", "#16181F", "#F59E0B"),
         new("daylight-crimson", "Daylight & Crimson", "Light Contrast", "#EEF2F7", "#E11D48", IsLightTheme: true)
+    ];
+
+    public static IReadOnlyList<PaletteSwatch> PrimarySwatches { get; } =
+    [
+        new("#0C0E13", "Midnight Obsidian (#0C0E13)"),
+        new("#11151D", "Carbon Slate (#11151D)"),
+        new("#120F1D", "Deep Void (#120F1D)"),
+        new("#111816", "Graphite Pine (#111816)"),
+        new("#16181F", "Gunmetal (#16181F)"),
+        new("#1C1216", "Dark Garnet (#1C1216)"),
+        new("#E8EEF5", "Mist Daylight (#E8EEF5)"),
+        new("#F8FAFC", "Pure Daylight (#F8FAFC)")
+    ];
+
+    public static IReadOnlyList<PaletteSwatch> AccentSwatches { get; } =
+    [
+        new("#F20D2F", "Vivid Crimson (#F20D2F)"),
+        new("#FF2442", "Eclipse Scarlet (#FF2442)"),
+        new("#38BDF8", "Ice Cyan (#38BDF8)"),
+        new("#8B5CF6", "Nebula Violet (#8B5CF6)"),
+        new("#10B981", "Emerald (#10B981)"),
+        new("#F59E0B", "Solar Amber (#F59E0B)"),
+        new("#EC4899", "Neon Rose (#EC4899)"),
+        new("#E2E8F0", "Lunar Silver (#E2E8F0)")
     ];
 
     public static ThemePalette BuildPalette(string? primaryHex, string? accentHex)

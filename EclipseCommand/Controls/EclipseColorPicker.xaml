@@ -1,0 +1,86 @@
+<UserControl x:Class="EclipseCommand.Controls.EclipseColorPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <!-- 2D Saturation (X) x Value/Brightness (Y) Gradient Surface -->
+        <Border x:Name="SvSurfaceBorder"
+                Height="156"
+                CornerRadius="10"
+                BorderBrush="{DynamicResource BorderControlBrush}"
+                BorderThickness="1"
+                ClipToBounds="True"
+                Cursor="Cross"
+                MouseLeftButtonDown="OnSvMouseLeftButtonDown"
+                MouseMove="OnSvMouseMove"
+                MouseLeftButtonUp="OnSvMouseLeftButtonUp"
+                SizeChanged="OnSvSizeChanged">
+            <Border.Background>
+                <SolidColorBrush x:Name="SvHueBrush" Color="#FF0000" />
+            </Border.Background>
+            <Grid>
+                <!-- Horizontal Saturation Fade (White -> Transparent) -->
+                <Rectangle IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#FFFFFFFF" Offset="0" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <!-- Vertical Value Fade (Transparent -> Black) -->
+                <Rectangle IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#FF000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <!-- Selection Reticle -->
+                <Canvas x:Name="SvOverlayCanvas" IsHitTestVisible="False">
+                    <Grid x:Name="SvReticle" Width="16" Height="16">
+                        <Ellipse Width="16" Height="16" Stroke="#CC000000" StrokeThickness="3" />
+                        <Ellipse Width="14" Height="14" Stroke="#FFFFFFFF" StrokeThickness="1.8" />
+                    </Grid>
+                </Canvas>
+            </Grid>
+        </Border>
+
+        <!-- Hue Spectrum Bar (0..360 deg) -->
+        <Border x:Name="HueBarBorder"
+                Height="18"
+                Margin="0,10,0,0"
+                CornerRadius="9"
+                BorderBrush="{DynamicResource BorderControlBrush}"
+                BorderThickness="1"
+                ClipToBounds="True"
+                Cursor="Hand"
+                MouseLeftButtonDown="OnHueMouseLeftButtonDown"
+                MouseMove="OnHueMouseMove"
+                MouseLeftButtonUp="OnHueMouseLeftButtonUp"
+                SizeChanged="OnHueSizeChanged">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#FFFF0000" Offset="0.000" />
+                    <GradientStop Color="#FFFFFF00" Offset="0.167" />
+                    <GradientStop Color="#FF00FF00" Offset="0.333" />
+                    <GradientStop Color="#FF00FFFF" Offset="0.500" />
+                    <GradientStop Color="#FF0000FF" Offset="0.667" />
+                    <GradientStop Color="#FFFF00FF" Offset="0.833" />
+                    <GradientStop Color="#FFFF0000" Offset="1.000" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Canvas x:Name="HueOverlayCanvas" IsHitTestVisible="False">
+                <Border x:Name="HueThumb"
+                        Width="10"
+                        Height="16"
+                        CornerRadius="5"
+                        Background="#FFFFFF"
+                        BorderBrush="#CC0F172A"
+                        BorderThickness="1.5" />
+            </Canvas>
+        </Border>
+    </StackPanel>
+</UserControl>
