@@ -473,21 +473,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         GpuDetailText = dgpuOff && gpuW <= 1
             ? "dGPU Powered Off"
             : $"{gpuLoad:0}% • {gpuClock:0} MHz";
-        GpuRingProgress = dgpuOff && gpuW <= 1 ? 0.08 : Math.Clamp(gpuW / 140.0, 0.12, 0.98);
+        GpuRingProgress = dgpuOff && gpuW <= 1 ? 0.0 : Math.Clamp(gpuLoad / 100.0, 0.0, 1.0);
 
         IgpuWattsText = igpuOff ? "MUX" : $"{igpuW:0}W";
         IgpuTempText = igpuOff ? "OFF" : $"{igpuTemp:0}°C";
         IgpuDetailText = igpuOff
             ? "iGPU Bypassed"
             : $"{igpuLoad:0}% • {igpuClock:0} MHz";
-        IgpuRingProgress = igpuOff ? 0.08 : Math.Clamp(Math.Max(igpuLoad / 100.0, igpuW / 45.0), 0.10, 0.98);
+        IgpuRingProgress = igpuOff ? 0.0 : Math.Clamp(igpuLoad / 100.0, 0.0, 1.0);
 
         CpuWattsText = cpuW > 0 || !snap.HasLiveSensors ? $"{cpuW:0}W" : "-- W";
         CpuTempText = cpuTemp > 0 || !snap.HasLiveSensors ? $"{cpuTemp:0}°C" : "-- °C";
         CpuDetailText = cpuClock > 0 || !snap.HasLiveSensors
             ? $"{cpuLoad:0}% • {cpuClock:0.0} GHz"
             : $"{cpuLoad:0}% • Admin for Clock";
-        CpuRingProgress = Math.Clamp(cpuW / Math.Max(65.0, FpptWatts), 0.12, 0.98);
+        CpuRingProgress = Math.Clamp(cpuLoad / 100.0, 0.0, 1.0);
 
         CpuFanRpmText = snap.CpuFanRpm > 0 ? $"{snap.CpuFanRpm} RPM" : (ActivePerformanceMode == PerformanceMode.Silent ? "1800 RPM" : "2900 RPM");
         GpuFanRpmText = snap.GpuFanRpm > 0 ? $"{snap.GpuFanRpm} RPM" : (dgpuOff ? "0 RPM" : "3100 RPM");

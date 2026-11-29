@@ -4,7 +4,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
-### Скачать готовую сборку (`Release v1.1.0`)
+### Скачать готовую сборку (`Release v1.1.1`)
 - **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
 - **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл (работает на любой Windows 10/11 без установки .NET).
 

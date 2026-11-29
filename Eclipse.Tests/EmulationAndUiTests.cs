@@ -1009,6 +1009,89 @@ public sealed class EmulationAndUiTests
         });
     }
 
+    [Fact]
+    public void RingProgressReflectsHardwareLoadAndHandlesExtremes()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                using var acpi = new AsusAcpiService(new MockAcpiTransport());
+                var snapshot = new HardwareSnapshot
+                {
+                    HasLiveSensors = true,
+                    HasDgpu = true,
+                    HasIgpu = true,
+                    GpuWatts = 5,
+                    GpuLoadPercent = 0,
+                    IgpuWatts = 3,
+                    IgpuLoadPercent = 0,
+                    CpuWatts = 14,
+                    CpuLoadPercent = 8
+                };
+
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => snapshot,
+                    "ASUS TUF Gaming A18",
+                    "AMD Ryzen 7 260",
+                    "NVIDIA GeForce RTX 5070 Laptop GPU",
+                    "AMD Radeon 780M Graphics",
+                    hasDiscreteGpu: true);
+
+                using var vm = new MainViewModel(
+                    acpi,
+                    monitor,
+                    new DisplayService(() => [60, 144], () => 144, _ => true),
+                    new PowerAndConfigService(cfgPath),
+                    startTimers: false);
+
+                Assert.Equal(0.0, vm.GpuRingProgress, 3);
+                Assert.Equal(0.0, vm.IgpuRingProgress, 3);
+                Assert.Equal(0.08, vm.CpuRingProgress, 3);
+
+                snapshot = new HardwareSnapshot
+                {
+                    HasLiveSensors = true,
+                    HasDgpu = true,
+                    HasIgpu = true,
+                    GpuWatts = 110,
+                    GpuLoadPercent = 64,
+                    IgpuWatts = 2,
+                    IgpuLoadPercent = 25,
+                    CpuWatts = 45,
+                    CpuLoadPercent = 100
+                };
+                vm.RunPollTelemetryNow();
+
+                Assert.Equal(0.64, vm.GpuRingProgress, 3);
+                Assert.Equal(0.25, vm.IgpuRingProgress, 3);
+                Assert.Equal(1.0, vm.CpuRingProgress, 3);
+
+                var ring = new TelemetryRing();
+                var arc = (System.Windows.Shapes.Path)ring.FindName("ProgressArc");
+                var glow = (System.Windows.Shapes.Path)ring.FindName("ProgressArcGlow");
+
+                ring.Progress = 0.0;
+                Assert.Null(arc.Data);
+                Assert.Null(glow.Data);
+
+                ring.Progress = 0.25;
+                Assert.IsType<PathGeometry>(arc.Data);
+                Assert.Same(arc.Data, glow.Data);
+
+                ring.Progress = 1.0;
+                Assert.IsType<EllipseGeometry>(arc.Data);
+                Assert.Same(arc.Data, glow.Data);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
     private static void ExitMainWindow(MainWindow win)
     {
         typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);

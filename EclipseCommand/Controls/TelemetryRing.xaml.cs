@@ -158,7 +158,7 @@ public partial class TelemetryRing : UserControl
 
     private void RedrawArc()
     {
-        double clamped = Math.Clamp(Progress, 0.03, 0.995);
+        double clamped = Math.Clamp(Progress, 0.0, 1.0);
         if (Math.Abs(clamped - _lastClampedProgress) < 0.003)
             return;
 
@@ -166,6 +166,22 @@ public partial class TelemetryRing : UserControl
         const double cx = 108;
         const double cy = 108;
         const double radius = 78;
+
+        if (clamped <= 0.003)
+        {
+            ProgressArc.Data = null;
+            ProgressArcGlow.Data = null;
+            return;
+        }
+
+        if (clamped >= 0.997)
+        {
+            var fullGeo = new EllipseGeometry(new Point(cx, cy), radius, radius);
+            fullGeo.Freeze();
+            ProgressArc.Data = fullGeo;
+            ProgressArcGlow.Data = fullGeo;
+            return;
+        }
 
         double startDeg = -90;
         double sweepDeg = clamped * 360.0;
