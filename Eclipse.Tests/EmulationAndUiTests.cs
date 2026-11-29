@@ -858,6 +858,157 @@ public sealed class EmulationAndUiTests
         });
     }
 
+    [Fact]
+    public void UiColorPalette_SwitchingPresetsCustomHexAndReset_UpdatesResourcesWindowsControlsAndPersists()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                var transport = new MockAcpiTransport();
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard] = 0x00010000;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuTempC = 62,
+                        GpuTempC = 54,
+                        HasDgpu = true,
+                        HasIgpu = true
+                    },
+                    "ASUS TUF Gaming A18",
+                    "AMD Ryzen 7",
+                    "NVIDIA GeForce RTX",
+                    "AMD Radeon Graphics",
+                    hasDiscreteGpu: true);
+                var display = new DisplayService(() => [60, 144], () => 144, _ => true);
+
+                using var vm = new MainViewModel(acpi, monitor, display, new PowerAndConfigService(cfgPath), startTimers: false);
+                var win = new MainWindow(vm);
+                win.Show();
+                WpfTestHost.Pump(150);
+
+                var trayField = typeof(MainWindow).GetField("_trayMenuWindow", BindingFlags.Instance | BindingFlags.NonPublic);
+                var trayWin = (TrayMenuWindow)trayField!.GetValue(win)!;
+                trayWin.ShowAtCursor();
+                WpfTestHost.Pump(100);
+
+                // Navigate to Scenarios & System -> Appearance / Palette sub-tab
+                vm.NavigateCommand.Execute("Scenarios");
+                vm.NavigateScenariosSubTabCommand.Execute("Appearance");
+                WpfTestHost.Pump(120);
+
+                var picker = (EclipseColorPicker)win.FindName("PaletteColorPicker");
+                Assert.NotNull(picker);
+                Assert.Equal(Visibility.Visible, picker.Visibility);
+
+                // 1) Switch to Light Preset ("daylight-crimson": #EEF2F7 + #E11D48)
+                vm.SelectUiPalettePresetCommand.Execute("daylight-crimson");
+                WpfTestHost.Pump(100);
+
+                Assert.Equal("#EEF2F7", vm.PrimaryUiColorHex);
+                Assert.Equal("#E11D48", vm.AccentUiColorHex);
+                Assert.Equal(Color.FromRgb(0xE1, 0x1D, 0x48), vm.WindowUnderglowColor);
+
+                var bgBrush = Assert.IsType<SolidColorBrush>(Application.Current.Resources["BgObsidianBrush"]);
+                var accentBrush = Assert.IsType<SolidColorBrush>(Application.Current.Resources["CrimsonBrush"]);
+                var textBrush = Assert.IsType<SolidColorBrush>(Application.Current.Resources["LunarWhiteBrush"]);
+                Assert.True(bgBrush.IsFrozen);
+                Assert.True(accentBrush.IsFrozen);
+                Assert.True(textBrush.IsFrozen);
+                Assert.Equal(Color.FromRgb(0xEE, 0xF2, 0xF7), bgBrush.Color);
+                Assert.Equal(Color.FromRgb(0xE1, 0x1D, 0x48), accentBrush.Color);
+                Assert.True(ThemePaletteService.GetRelativeLuminance(textBrush.Color) < 0.05);
+
+                var mainSurface = (Border)win.FindName("MainSurfaceBorder");
+                Assert.Equal(Color.FromRgb(0xEE, 0xF2, 0xF7), Assert.IsType<SolidColorBrush>(mainSurface.Background).Color);
+                var trayHaloBorder = (Border)trayWin.FindName("TrayHaloBorder");
+                var traySurfaceBorder = (Border)trayWin.FindName("TraySurfaceBorder");
+                Assert.Equal(Color.FromRgb(0xEE, 0xF2, 0xF7), Assert.IsType<SolidColorBrush>(trayHaloBorder.Background).Color);
+                Assert.Equal(textBrush.Color, Assert.IsType<SolidColorBrush>(trayWin.Foreground).Color);
+                var traySurfaceBrush = Assert.IsType<SolidColorBrush>(traySurfaceBorder.Background);
+                Assert.True(traySurfaceBrush.IsFrozen);
+                Assert.True(ThemePaletteService.GetRelativeLuminance(traySurfaceBrush.Color) > 0.7);
+
+                var thermalChart = (ThermalChart)win.FindName("ThermalChartControl");
+                var cpuFanEditor = (FanCurveEditor)win.FindName("CpuFanEditor");
+                Assert.Equal(accentBrush.Color, cpuFanEditor.AccentColor);
+                Assert.Equal((Color)Application.Current.Resources["CrimsonBrightColor"], thermalChart.CpuAccentColor);
+
+                // 2) Test HSV picker slider live update + CommitUiPaletteSaveCommand + custom HEX persistence
+                vm.SelectedPaletteTarget = "Accent";
+                vm.PickerHue = 198.0;
+                vm.PickerSaturation = 77.0;
+                vm.PickerValue = 97.0;
+                vm.CommitUiPaletteSaveCommand.Execute(null);
+                Assert.NotEqual("#E11D48", vm.AccentUiColorHex);
+
+                vm.SelectedPaletteTarget = "Primary";
+                vm.SelectPaletteSwatchCommand.Execute("#11151D");
+                vm.SelectedPaletteTarget = "Accent";
+                vm.AccentUiColorHex = "#38BDF8";
+                vm.ApplyCustomUiColorsCommand.Execute(null);
+                WpfTestHost.Pump(80);
+
+                var reloadedCfg = new PowerAndConfigService(cfgPath).Load();
+                Assert.Equal("#11151D", reloadedCfg.PrimaryUiHexColor);
+                Assert.Equal("#38BDF8", reloadedCfg.AccentUiHexColor);
+                Assert.Equal(Color.FromRgb(0x38, 0xBD, 0xF8), cpuFanEditor.AccentColor);
+
+                // 3) SyncAppAccentWithAuraPreset=false keeps custom UI accent when Aura preset changes
+                Assert.False(vm.SyncAppAccentWithAuraPreset);
+                vm.SelectThemePresetCommand.Execute(ThemePresetId.SumiMist);
+                Assert.Equal("#38BDF8", vm.AccentUiColorHex);
+
+                // When enabled, Aura preset sync updates UI accent too
+                vm.SyncAppAccentWithAuraPreset = true;
+                vm.SelectThemePresetCommand.Execute(ThemePresetId.SumiMist);
+                Assert.Equal("#E2E8F0", vm.AccentUiColorHex);
+
+                // 4) Reset Default restores #0C0E13 / #F20D2F in UI, resources, and isolated config
+                vm.SyncAppAccentWithAuraPreset = false;
+                vm.ResetUiPaletteCommand.Execute(null);
+                WpfTestHost.Pump(80);
+
+                Assert.Equal("#0C0E13", vm.PrimaryUiColorHex);
+                Assert.Equal("#F20D2F", vm.AccentUiColorHex);
+                Assert.Equal(Color.FromRgb(0x0C, 0x0E, 0x13), Assert.IsType<SolidColorBrush>(Application.Current.Resources["BgObsidianBrush"]).Color);
+                Assert.Equal(Color.FromRgb(0xF2, 0x0D, 0x2F), Assert.IsType<SolidColorBrush>(Application.Current.Resources["CrimsonBrush"]).Color);
+
+                var resetCfg = new PowerAndConfigService(cfgPath).Load();
+                Assert.Equal("#0C0E13", resetCfg.PrimaryUiHexColor);
+                Assert.Equal("#F20D2F", resetCfg.AccentUiHexColor);
+
+                trayWin.Hide();
+                ExitMainWindow(win);
+
+                // 5) Verify startup restores saved custom palette automatically from config.json
+                var customCfgService = new PowerAndConfigService(cfgPath);
+                var savedCfg = customCfgService.Load();
+                savedCfg.PrimaryUiHexColor = "#120F1D";
+                savedCfg.AccentUiHexColor = "#8B5CF6";
+                customCfgService.Save(savedCfg);
+
+                using var restoredVm = new MainViewModel(acpi, monitor, display, customCfgService, startTimers: false);
+                Assert.Equal("#120F1D", restoredVm.PrimaryUiColorHex);
+                Assert.Equal("#8B5CF6", restoredVm.AccentUiColorHex);
+                Assert.Equal(Color.FromRgb(0x12, 0x0F, 0x1D), Assert.IsType<SolidColorBrush>(Application.Current.Resources["BgObsidianBrush"]).Color);
+                Assert.Equal(Color.FromRgb(0x8B, 0x5C, 0xF6), Assert.IsType<SolidColorBrush>(Application.Current.Resources["CrimsonBrush"]).Color);
+            }
+            finally
+            {
+                if (Application.Current is not null)
+                    ThemePaletteService.ApplyToResources(Application.Current.Resources, ThemePaletteService.BuildPalette("#0C0E13", "#F20D2F"));
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
     private static void ExitMainWindow(MainWindow win)
     {
         typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);

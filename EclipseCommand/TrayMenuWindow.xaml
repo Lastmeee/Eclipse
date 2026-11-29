@@ -17,7 +17,7 @@
 
     <Grid Margin="12">
         <!-- Dynamic Underglow Halo -->
-        <Border CornerRadius="14" Background="{DynamicResource BgObsidianBrush}" IsHitTestVisible="False">
+        <Border x:Name="TrayHaloBorder" CornerRadius="14" Background="{DynamicResource BgObsidianBrush}" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect Color="{Binding WindowUnderglowColor}"
                                   BlurRadius="20"
@@ -26,7 +26,8 @@
             </Border.Effect>
         </Border>
 
-        <Border Width="312"
+        <Border x:Name="TraySurfaceBorder"
+                Width="312"
                 CornerRadius="14"
                 Background="{DynamicResource TraySurfaceBrush}"
                 BorderBrush="{DynamicResource WindowBorderBrush}"
