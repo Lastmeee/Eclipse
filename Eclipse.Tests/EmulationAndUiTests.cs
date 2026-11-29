@@ -608,6 +608,165 @@ public sealed class EmulationAndUiTests
         });
     }
 
+    [Fact]
+    public void ScenarioRule_RestoresPreviousPerformanceModeThemeAndRefreshRate_WhenProcessExits()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                int currentHz = 144;
+                var transport = new MockAcpiTransport();
+                transport.DstsRegisters[AsusAcpiService.DevPerformanceMode] = 0x00010000;
+                transport.DstsRegisters[AsusAcpiService.DevTufKeyboard] = 0x00010000;
+
+                using var acpi = new AsusAcpiService(transport);
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot { HasLiveSensors = true, CpuTempC = 55, GpuTempC = 48, HasDgpu = true, HasIgpu = true },
+                    "ASUS TUF Gaming A18",
+                    "AMD Ryzen 7",
+                    "NVIDIA GeForce RTX",
+                    "AMD Radeon Graphics",
+                    hasDiscreteGpu: true);
+                var display = new DisplayService(() => [60, 144], () => currentHz, hz => { currentHz = hz; return true; });
+
+                using var vm = new MainViewModel(acpi, monitor, display, new PowerAndConfigService(cfgPath), startTimers: false);
+                vm.AutoAcBatteryScenario = false;
+                vm.SetPerformanceMode(PerformanceMode.Balanced);
+                vm.SelectThemePresetCommand.Execute(ThemePresetId.BloodMoon);
+                vm.SetRefreshRateCommand.Execute(144);
+
+                var runningProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                vm.RunningProcessNamesProvider = () => runningProcs;
+
+                vm.Scenarios.Clear();
+                vm.Scenarios.Add(new ScenarioRule
+                {
+                    Name = "Test Game",
+                    ProcessName = "eldenring.exe",
+                    IsEnabled = true,
+                    PerformanceMode = PerformanceMode.Turbo,
+                    ThemePreset = ThemePresetId.SumiMist,
+                    TargetRefreshRate = 60
+                });
+
+                // Process starts -> scenario activates
+                runningProcs.Add("eldenring");
+                vm.RunEvaluateScenariosNow();
+
+                Assert.Equal(PerformanceMode.Turbo, vm.ActivePerformanceMode);
+                Assert.Equal(ThemePresetId.SumiMist, vm.ActiveThemePreset);
+                Assert.Equal(60, vm.CurrentRefreshRate);
+                Assert.Equal(60, currentHz);
+
+                // Process exits -> previous mode, theme, and refresh rate are restored
+                runningProcs.Clear();
+                transport.DevsCalls.Clear();
+                vm.RunEvaluateScenariosNow();
+
+                Assert.Equal(PerformanceMode.Balanced, vm.ActivePerformanceMode);
+                Assert.Equal(ThemePresetId.BloodMoon, vm.ActiveThemePreset);
+                Assert.Equal(144, vm.CurrentRefreshRate);
+                Assert.Equal(144, currentHz);
+                Assert.Equal((int)PerformanceMode.Balanced, transport.GetLastDevsInt(AsusAcpiService.DevPerformanceMode));
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
+    [Fact]
+    public void ThermalChart_WithZeroCpuTempAndLiveSensors_ClearsFakeSeedHistoryAndSkipsCpuSeries()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                using var acpi = new AsusAcpiService(new MockAcpiTransport());
+
+                // 1) Live sensors without admin (CpuTempC == 0, GpuTempC == 52): fake 54/49 seed must be cleared
+                var liveNoAdminMonitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot
+                    {
+                        HasLiveSensors = true,
+                        CpuTempC = 0,
+                        GpuTempC = 52,
+                        HasDgpu = true,
+                        HasIgpu = true
+                    },
+                    "ASUS TUF Gaming A18",
+                    "AMD Ryzen 7",
+                    "NVIDIA GeForce RTX",
+                    "AMD Radeon Graphics",
+                    hasDiscreteGpu: true);
+
+                using var liveVm = new MainViewModel(
+                    acpi,
+                    liveNoAdminMonitor,
+                    new DisplayService(() => [60, 144], () => 144, _ => true),
+                    new PowerAndConfigService(cfgPath),
+                    startTimers: false);
+
+                Assert.Single(liveVm.TelemetryHistory);
+                liveVm.RunPollTelemetryNow();
+                Assert.Equal(2, liveVm.TelemetryHistory.Count);
+                Assert.All(liveVm.TelemetryHistory, s =>
+                {
+                    Assert.Equal(0, s.CpuTempC);
+                    Assert.Equal(52, s.GpuTempC);
+                });
+
+                var chart = new ThermalChart { Width = 420, Height = 180 };
+                chart.Measure(new Size(420, 180));
+                chart.Arrange(new Rect(0, 0, 420, 180));
+                chart.UpdateSamples(liveVm.TelemetryHistory);
+
+                var seriesCanvas = (Canvas)chart.FindName("SeriesCanvas");
+                var paths = seriesCanvas.Children.OfType<System.Windows.Shapes.Path>().ToList();
+                // Only GPU area + GPU stroke (2 paths); no red CPU curve drawn along the bottom
+                Assert.Equal(2, paths.Count);
+                Assert.True(paths[0].Fill.IsFrozen);
+                Assert.True(paths[1].Stroke.IsFrozen);
+                var strokeBrush = Assert.IsType<SolidColorBrush>(paths[1].Stroke);
+                Assert.Equal(Color.FromRgb(0xEB, 0xF0, 0xFA), strokeBrush.Color);
+
+                // Verify TelemetryRing also freezes its brushes
+                var ring = new TelemetryRing();
+                var ticksLayer = (Canvas)ring.FindName("TicksLayer");
+                Assert.All(ticksLayer.Children.OfType<Line>(), l => Assert.True(l.Stroke.IsFrozen));
+
+                // 2) UI Simulation mode (HasLiveSensors == false) keeps the seeded initial chart history
+                var simMonitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot { HasLiveSensors = false },
+                    "Generic Laptop",
+                    "CPU",
+                    "GPU",
+                    "iGPU",
+                    hasDiscreteGpu: true);
+
+                using var simVm = new MainViewModel(
+                    acpi,
+                    simMonitor,
+                    new DisplayService(() => [60, 144], () => 144, _ => true),
+                    new PowerAndConfigService(cfgPath),
+                    startTimers: false);
+
+                Assert.Equal(25, simVm.TelemetryHistory.Count);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
+    }
+
     private static void ExitMainWindow(MainWindow win)
     {
         typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);

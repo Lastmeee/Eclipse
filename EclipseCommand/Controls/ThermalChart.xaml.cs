@@ -9,6 +9,14 @@ namespace EclipseCommand.Controls;
 
 public partial class ThermalChart : UserControl
 {
+    private static readonly SolidColorBrush HorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
+    private static readonly SolidColorBrush VerticalGridBrush = CreateFrozenBrush(Color.FromArgb(16, 210, 220, 240));
+
+    private static readonly Color GpuStrokeColor = Color.FromRgb(0xEB, 0xF0, 0xFA);
+    private static readonly Color GpuFillTopColor = Color.FromArgb(46, 226, 232, 240);
+    private static readonly Color CpuStrokeColor = Color.FromRgb(0xFF, 0x1A, 0x3C);
+    private static readonly Color CpuFillTopColor = Color.FromArgb(95, 242, 13, 47);
+
     private IReadOnlyList<TelemetrySample> _samples = Array.Empty<TelemetrySample>();
 
     public ThermalChart()
@@ -44,7 +52,7 @@ public partial class ThermalChart : UserControl
                 X2 = w,
                 Y1 = y,
                 Y2 = y,
-                Stroke = new SolidColorBrush(Color.FromArgb(24, 210, 220, 240)),
+                Stroke = HorizontalGridBrush,
                 StrokeThickness = 1
             });
         }
@@ -59,30 +67,41 @@ public partial class ThermalChart : UserControl
                 X2 = x,
                 Y1 = 0,
                 Y2 = h,
-                Stroke = new SolidColorBrush(Color.FromArgb(16, 210, 220, 240)),
+                Stroke = VerticalGridBrush,
                 StrokeThickness = 1
             });
         }
 
         if (_samples.Count < 2) return;
 
-        var gpuPts = new List<Point>(_samples.Count);
-        var cpuPts = new List<Point>(_samples.Count);
+        bool hasGpuData = _samples.Any(s => s.GpuTempC > 0);
+        bool hasCpuData = _samples.Any(s => s.CpuTempC > 0);
+        if (!hasGpuData && !hasCpuData) return;
 
+        if (hasGpuData)
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.GpuTempC, w, h), h, GpuStrokeColor, GpuFillTopColor);
+
+        if (hasCpuData)
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.CpuTempC, w, h), h, CpuStrokeColor, CpuFillTopColor);
+    }
+
+    private static List<Point> BuildSeriesPoints(
+        IReadOnlyList<TelemetrySample> samples,
+        Func<TelemetrySample, double> selector,
+        double width,
+        double height)
+    {
         const double minTemp = 25.0;
         const double maxTemp = 100.0;
 
-        for (int i = 0; i < _samples.Count; i++)
+        var pts = new List<Point>(samples.Count);
+        for (int i = 0; i < samples.Count; i++)
         {
-            double x = (double)i / (_samples.Count - 1) * w;
-            double gpuY = h - Math.Clamp((_samples[i].GpuTempC - minTemp) / (maxTemp - minTemp), 0.04, 0.96) * h;
-            double cpuY = h - Math.Clamp((_samples[i].CpuTempC - minTemp) / (maxTemp - minTemp), 0.04, 0.96) * h;
-            gpuPts.Add(new Point(x, gpuY));
-            cpuPts.Add(new Point(x, cpuY));
+            double x = (double)i / (samples.Count - 1) * width;
+            double y = height - Math.Clamp((selector(samples[i]) - minTemp) / (maxTemp - minTemp), 0.04, 0.96) * height;
+            pts.Add(new Point(x, y));
         }
-
-        DrawSmoothSeries(gpuPts, h, Color.FromRgb(0xEB, 0xF0, 0xFA), Color.FromArgb(46, 226, 232, 240));
-        DrawSmoothSeries(cpuPts, h, Color.FromRgb(0xFF, 0x1A, 0x3C), Color.FromArgb(95, 242, 13, 47));
+        return pts;
     }
 
     private void DrawSmoothSeries(List<Point> pts, double height, Color strokeColor, Color fillTop)
@@ -90,17 +109,21 @@ public partial class ThermalChart : UserControl
         var lineGeo = BuildSmoothGeometry(pts, closeToHeight: null);
         var areaGeo = BuildSmoothGeometry(pts, closeToHeight: height);
 
+        var fillBrush = new LinearGradientBrush(fillTop, Color.FromArgb(0, strokeColor.R, strokeColor.G, strokeColor.B), 90);
+        fillBrush.Freeze();
+
         var areaPath = new Path
         {
             Data = areaGeo,
-            Fill = new LinearGradientBrush(fillTop, Color.FromArgb(0, strokeColor.R, strokeColor.G, strokeColor.B), 90)
+            Fill = fillBrush
         };
         SeriesCanvas.Children.Add(areaPath);
 
+        var strokeBrush = CreateFrozenBrush(strokeColor);
         var strokePath = new Path
         {
             Data = lineGeo,
-            Stroke = new SolidColorBrush(strokeColor),
+            Stroke = strokeBrush,
             StrokeThickness = 2.5,
             Effect = new DropShadowEffect
             {
@@ -111,6 +134,13 @@ public partial class ThermalChart : UserControl
             }
         };
         SeriesCanvas.Children.Add(strokePath);
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private static PathGeometry BuildSmoothGeometry(List<Point> pts, double? closeToHeight)
@@ -142,6 +172,7 @@ public partial class ThermalChart : UserControl
 
         var geo = new PathGeometry();
         geo.Figures.Add(fig);
+        geo.Freeze();
         return geo;
     }
 }

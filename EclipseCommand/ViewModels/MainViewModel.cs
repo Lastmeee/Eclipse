@@ -23,6 +23,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private bool? _lastAcState;
     private string? _activeMatchedScenarioId;
+    private PerformanceMode? _scenarioSavedPerformanceMode;
+    private ThemePresetId? _scenarioSavedThemePreset;
+    private int? _scenarioSavedRefreshRate;
+    private bool _hasClearedSeededHistory;
     private double _simTick;
     private Color? _lastThermalColor;
 
@@ -165,6 +169,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public List<FanCurvePoint> MidFanCurve => _config.MidFanCurve;
 
     internal bool OpenExplorerOnDiagnosticsExport { get; set; } = true;
+    internal Func<IReadOnlySet<string>>? RunningProcessNamesProvider { get; set; }
 
     public MainViewModel()
         : this(acpi: null, monitor: null, display: null, configService: null, startTimers: true)
@@ -266,6 +271,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void SeedInitialTelemetryHistory()
     {
+        _hasClearedSeededHistory = false;
         for (int i = 0; i < 24; i++)
         {
             _history.Add(new TelemetrySample
@@ -385,6 +391,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         BatteryStatusText = $"{snap.BatteryPercent}% • {(snap.IsAcConnected ? "AC Power" : "On Battery")}";
 
         double chartGpuTemp = dgpuOff && !igpuOff ? igpuTemp : gpuTemp;
+        if (snap.HasLiveSensors && !_hasClearedSeededHistory)
+        {
+            _history.Clear();
+            _hasClearedSeededHistory = true;
+        }
+
         _history.Add(new TelemetrySample
         {
             Timestamp = DateTime.Now,
@@ -457,9 +469,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Game / Process watcher
         try
         {
-            var runningNames = Process.GetProcesses()
-                .Select(p => p.ProcessName)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            IReadOnlySet<string> runningNames = RunningProcessNamesProvider?.Invoke() ?? GetRunningProcessNames();
 
             ScenarioRule? matched = Scenarios.FirstOrDefault(r =>
                 r.IsEnabled &&
@@ -468,6 +478,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (matched is not null && _activeMatchedScenarioId != matched.Id)
             {
+                if (_activeMatchedScenarioId is null)
+                {
+                    _scenarioSavedPerformanceMode = ActivePerformanceMode;
+                    _scenarioSavedThemePreset = ActiveThemePreset;
+                    _scenarioSavedRefreshRate = CurrentRefreshRate;
+                }
+
                 _activeMatchedScenarioId = matched.Id;
                 SetPerformanceMode(matched.PerformanceMode);
                 SelectThemePreset(matched.ThemePreset);
@@ -478,13 +495,62 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             else if (matched is null && _activeMatchedScenarioId is not null)
             {
                 _activeMatchedScenarioId = null;
-                StatusBannerMessage = "Game closed — Scenario idle";
+
+                if (_scenarioSavedPerformanceMode is { } savedMode && savedMode != ActivePerformanceMode)
+                    SetPerformanceMode(savedMode);
+                if (_scenarioSavedThemePreset is { } savedTheme && savedTheme != ActiveThemePreset)
+                    SelectThemePreset(savedTheme);
+                if (_scenarioSavedRefreshRate is { } savedHz && savedHz > 0 && savedHz != CurrentRefreshRate)
+                    SetRefreshRate(savedHz);
+
+                _scenarioSavedPerformanceMode = null;
+                _scenarioSavedThemePreset = null;
+                _scenarioSavedRefreshRate = null;
+
+                StatusBannerMessage = "Game closed — Restored previous profile";
             }
         }
         catch
         {
             // Ignore process enumeration permission errors
         }
+    }
+
+    private static HashSet<string> GetRunningProcessNames()
+    {
+        var runningNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Process[] processes = Process.GetProcesses();
+        try
+        {
+            foreach (var proc in processes)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(proc.ProcessName))
+                        runningNames.Add(proc.ProcessName);
+                }
+                catch
+                {
+                    // Ignore inaccessible or exiting processes
+                }
+            }
+        }
+        finally
+        {
+            foreach (var proc in processes)
+            {
+                try
+                {
+                    proc.Dispose();
+                }
+                catch
+                {
+                    // Ignore disposal errors
+                }
+            }
+        }
+
+        return runningNames;
     }
 
     [RelayCommand]

@@ -81,6 +81,9 @@ public partial class TelemetryRing : UserControl
         const double cy = 108;
         const int count = 72;
 
+        var majorBrush = CreateFrozenBrush(Color.FromArgb(145, 220, 228, 242));
+        var minorBrush = CreateFrozenBrush(Color.FromArgb(75, 165, 175, 195));
+
         for (int i = 0; i < count; i++)
         {
             double angle = i * (360.0 / count) * Math.PI / 180.0;
@@ -95,7 +98,7 @@ public partial class TelemetryRing : UserControl
                 X2 = cx + r2 * Math.Cos(angle),
                 Y2 = cy + r2 * Math.Sin(angle),
                 StrokeThickness = major ? 1.5 : 0.9,
-                Stroke = new SolidColorBrush(major ? Color.FromArgb(145, 220, 228, 242) : Color.FromArgb(75, 165, 175, 195))
+                Stroke = major ? majorBrush : minorBrush
             };
             TicksLayer.Children.Add(line);
         }
@@ -103,7 +106,10 @@ public partial class TelemetryRing : UserControl
 
     private void RedrawAccent()
     {
-        var brush = new SolidColorBrush(AccentColor);
+        var brush = CreateFrozenBrush(AccentColor);
+        var majorTickBrush = CreateFrozenBrush(Color.FromArgb(185, AccentColor.R, AccentColor.G, AccentColor.B));
+        var minorTickBrush = CreateFrozenBrush(Color.FromArgb(85, AccentColor.R, AccentColor.G, AccentColor.B));
+
         ProgressArc.Stroke = brush;
         ProgressArcGlow.Stroke = brush;
         AmbientAura.Stroke = brush;
@@ -114,11 +120,16 @@ public partial class TelemetryRing : UserControl
             if (TicksLayer.Children[i] is Line line)
             {
                 bool major = i % 6 == 0;
-                line.Stroke = new SolidColorBrush(Color.FromArgb(
-                    (byte)(major ? 185 : 85),
-                    AccentColor.R, AccentColor.G, AccentColor.B));
+                line.Stroke = major ? majorTickBrush : minorTickBrush;
             }
         }
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void RedrawArc()
@@ -147,6 +158,7 @@ public partial class TelemetryRing : UserControl
 
         var geo = new PathGeometry();
         geo.Figures.Add(fig);
+        geo.Freeze();
         ProgressArc.Data = geo;
         ProgressArcGlow.Data = geo;
     }
