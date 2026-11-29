@@ -113,23 +113,23 @@ public partial class MainWindow : Window
 
     private void OnArmouryKeyTriggered()
     {
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.BeginInvoke(BringToForeground);
+    }
+
+    internal void BringToForeground()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
         {
-            if (!IsVisible || WindowState == WindowState.Minimized)
-            {
-                RestoreFromTray();
-            }
-            else if (!IsActive)
-            {
-                Activate();
-            }
-            else
-            {
-                Topmost = true;
-                Topmost = false;
-                Activate();
-            }
-        });
+            RestoreFromTray();
+        }
+
+        if (!Topmost)
+        {
+            Topmost = true;
+            Topmost = false;
+        }
+
+        Activate();
     }
 
     private void OnTitleBarMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

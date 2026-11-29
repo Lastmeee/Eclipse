@@ -512,6 +512,102 @@ public sealed class EmulationAndUiTests
         });
     }
 
+    [Fact]
+    public void SingleInstance_RestartingWaitsForMutexRelease_AndShowEventBringsWindowToForeground()
+    {
+        string mutexName = $"Eclipse_Test_Mutex_{Guid.NewGuid():N}";
+        string eventName = $"Eclipse_Test_Event_{Guid.NewGuid():N}";
+
+        WpfTestHost.Run(() =>
+        {
+            var app = Assert.IsType<App>(Application.Current);
+            using var holdingReady = new ManualResetEventSlim(false);
+            using var allowRelease = new ManualResetEventSlim(false);
+
+            var holderThread = new Thread(() =>
+            {
+                using var m = new Mutex(initiallyOwned: true, mutexName);
+                holdingReady.Set();
+                allowRelease.Wait(TimeSpan.FromSeconds(5));
+                m.ReleaseMutex();
+            })
+            {
+                IsBackground = true
+            };
+            holderThread.Start();
+            Assert.True(holdingReady.Wait(TimeSpan.FromSeconds(2)));
+
+            try
+            {
+                // Normal second launch fails immediately while first instance owns mutex
+                Assert.False(app.TryAcquireSingleInstanceMutex(mutexName, isRestarting: false));
+
+                // Elevated --restarting launch waits up to 2500ms and succeeds once first instance releases mutex
+                Task.Run(async () =>
+                {
+                    await Task.Delay(120);
+                    allowRelease.Set();
+                });
+                Assert.True(app.TryAcquireSingleInstanceMutex(mutexName, isRestarting: true));
+
+                // Verify RestartAsAdministrator StartInfo includes --restarting
+                var psi = PowerAndConfigService.BuildRestartAsAdminStartInfo(@"C:\Apps\Eclipse.exe");
+                Assert.Equal("--restarting", psi.Arguments);
+                Assert.Equal("runas", psi.Verb);
+                Assert.True(psi.UseShellExecute);
+
+                // Verify EventWaitHandle wakes hidden MainWindow back to foreground
+                string cfgPath = NewTempConfigPath();
+                try
+                {
+                    using var acpi = new AsusAcpiService(new MockAcpiTransport());
+                    var monitor = new HardwareMonitorService(
+                        acpi,
+                        () => new HardwareSnapshot { HasLiveSensors = false },
+                        "ASUS TUF Gaming A18",
+                        "AMD Ryzen 7",
+                        "NVIDIA GeForce RTX",
+                        "AMD Radeon Graphics",
+                        hasDiscreteGpu: true);
+                    using var vm = new MainViewModel(acpi, monitor, new DisplayService(() => [60, 144], () => 144, _ => true), new PowerAndConfigService(cfgPath), startTimers: false);
+                    var win = new MainWindow(vm);
+                    win.Show();
+                    win.Hide();
+                    Assert.False(win.IsVisible);
+
+                    using var activated = new ManualResetEventSlim(false);
+                    app.StartShowWindowListener(eventName, () =>
+                    {
+                        win.Dispatcher.BeginInvoke(() =>
+                        {
+                            win.BringToForeground();
+                            activated.Set();
+                        });
+                    });
+
+                    Assert.True(App.SignalExistingInstance(eventName));
+                    WpfTestHost.Pump(200);
+                    Assert.True(activated.Wait(TimeSpan.FromSeconds(2)));
+                    Assert.True(win.IsVisible);
+                    Assert.Equal(WindowState.Normal, win.WindowState);
+
+                    ExitMainWindow(win);
+                }
+                finally
+                {
+                    CleanupTempConfig(cfgPath);
+                }
+            }
+            finally
+            {
+                allowRelease.Set();
+                holderThread.Join(1000);
+                app.StopShowWindowListener();
+                app.ReleaseSingleInstanceMutex();
+            }
+        });
+    }
+
     private static void ExitMainWindow(MainWindow win)
     {
         typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);

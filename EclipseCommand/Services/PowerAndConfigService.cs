@@ -132,17 +132,20 @@ public sealed class PowerAndConfigService
         return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
+    internal static ProcessStartInfo BuildRestartAsAdminStartInfo(string exePath) => new()
+    {
+        FileName = exePath,
+        Arguments = "--restarting",
+        UseShellExecute = true,
+        Verb = "runas"
+    };
+
     public static void RestartAsAdministrator()
     {
         string? exe = Process.GetCurrentProcess().MainModule?.FileName;
         if (string.IsNullOrWhiteSpace(exe)) return;
 
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = exe,
-            UseShellExecute = true,
-            Verb = "runas"
-        });
+        Process.Start(BuildRestartAsAdminStartInfo(exe));
     }
 
     [DllImport("powrprof.dll")]

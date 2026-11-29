@@ -842,11 +842,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
+            (System.Windows.Application.Current as App)?.ReleaseSingleInstanceMutex();
             PowerAndConfigService.RestartAsAdministrator();
-            System.Windows.Application.Current.Shutdown();
+            System.Windows.Application.Current?.Shutdown();
         }
         catch (Exception ex)
         {
+            (System.Windows.Application.Current as App)?.TryReacquireSingleInstanceMutex();
             AppendLog($"Elevation cancelled: {ex.Message}");
         }
     }
