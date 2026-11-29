@@ -2,7 +2,7 @@
 
 Лёгкий open-source центр управления для игровых ноутбуков **ASUS TUF и ROG** под Windows — написан на **.NET 9** и **WPF** для прямого взаимодействия с прошивкой через `\\.\ATKACPI` и USB HID Aura без тяжёлых фоновых служб.
 
-[![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
 ### Скачать готовую сборку (`Release v1.0.0`)
 - **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
