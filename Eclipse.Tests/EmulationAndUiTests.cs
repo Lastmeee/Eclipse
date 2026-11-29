@@ -767,6 +767,32 @@ public sealed class EmulationAndUiTests
         });
     }
 
+    [Fact]
+    public void StartupRegistry_MigratesFromLegacyKey_AndCleansBothOnDisable()
+    {
+        string subKeyPath = $@"Software\EclipseTests\{Guid.NewGuid():N}";
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true);
+            key.SetValue(PowerAndConfigService.LegacyAppRunName, "\"C:\\Old\\EclipseCommand.exe\" --minimized");
+
+            PowerAndConfigService.ApplyStartupRegistry(key, enable: true, @"C:\Apps\Eclipse.exe");
+
+            Assert.Null(key.GetValue(PowerAndConfigService.LegacyAppRunName));
+            Assert.Equal("\"C:\\Apps\\Eclipse.exe\" --minimized", key.GetValue(PowerAndConfigService.AppRunName));
+
+            key.SetValue(PowerAndConfigService.LegacyAppRunName, "stale");
+            PowerAndConfigService.ApplyStartupRegistry(key, enable: false, @"C:\Apps\Eclipse.exe");
+
+            Assert.Null(key.GetValue(PowerAndConfigService.LegacyAppRunName));
+            Assert.Null(key.GetValue(PowerAndConfigService.AppRunName));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subKeyPath, throwOnMissingSubKey: false);
+        }
+    }
+
     private static void ExitMainWindow(MainWindow win)
     {
         typeof(MainWindow).GetMethod("ExitApplication", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(win, null);

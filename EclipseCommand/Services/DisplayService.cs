@@ -4,7 +4,7 @@ namespace EclipseCommand.Services;
 
 /// <summary>
 /// Enumerates and switches display refresh rates (e.g. 60Hz, 144Hz, 165Hz, 240Hz, 300Hz)
-/// on the ASUS TUF A18 primary panel using Win32 Display APIs.
+/// on the ASUS TUF / ROG primary panel using Win32 Display APIs.
 /// </summary>
 public sealed class DisplayService
 {

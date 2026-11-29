@@ -214,7 +214,7 @@ public partial class TufKeyboardControl : UserControl
                 {
                     box.Effect = new DropShadowEffect
                     {
-                        Color = Color.FromRgb(0xE1, 0x1D, 0x48),
+                        Color = Color.FromRgb(0xF2, 0x0D, 0x2F),
                         BlurRadius = 6,
                         ShadowDepth = 0,
                         Opacity = 0.65

@@ -19,7 +19,8 @@ public sealed class PowerAndConfigService
     private static readonly Guid OverlayBestPerf = new("DED574B5-45A0-4F42-8737-46345C09C238");
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppRunName = "EclipseCommand";
+    internal const string AppRunName = "Eclipse";
+    internal const string LegacyAppRunName = "EclipseCommand";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -108,20 +109,26 @@ public sealed class PowerAndConfigService
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
             if (key is null) return;
 
-            if (enable)
-            {
-                string? exe = Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrWhiteSpace(exe))
-                    key.SetValue(AppRunName, $"\"{exe}\" --minimized");
-            }
-            else
-            {
-                key.DeleteValue(AppRunName, throwOnMissingValue: false);
-            }
+            ApplyStartupRegistry(key, enable, Process.GetCurrentProcess().MainModule?.FileName);
         }
         catch
         {
             // Ignore registry failure
+        }
+    }
+
+    internal static void ApplyStartupRegistry(RegistryKey key, bool enable, string? exePath)
+    {
+        key.DeleteValue(LegacyAppRunName, throwOnMissingValue: false);
+
+        if (enable)
+        {
+            if (!string.IsNullOrWhiteSpace(exePath))
+                key.SetValue(AppRunName, $"\"{exePath}\" --minimized");
+        }
+        else
+        {
+            key.DeleteValue(AppRunName, throwOnMissingValue: false);
         }
     }
 

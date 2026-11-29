@@ -75,7 +75,7 @@ public partial class MainWindow : Window
         MidFanEditor.SetPoints(_viewModel.MidFanCurve);
         ThermalChartControl.UpdateSamples(_viewModel.TelemetryHistory);
 
-        MediaColor initialColor = ParseColor(_viewModel.AuraColorHex, MediaColor.FromRgb(0xE1, 0x1D, 0x48));
+        MediaColor initialColor = ParseColor(_viewModel.AuraColorHex, MediaColor.FromRgb(0xF2, 0x0D, 0x2F));
         AuraEffectMode initialMode = _viewModel.AuraMode == AuraEffectMode.ThermalReactive
             ? AuraEffectMode.Static
             : _viewModel.AuraMode;
@@ -337,7 +337,7 @@ public partial class MainWindow : Window
         using var bgBrush = new SolidBrush(System.Drawing.Color.FromArgb(14, 17, 24));
         g.FillEllipse(bgBrush, 1, 1, 30, 30);
 
-        using var ringPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(225, 29, 72), 2.8f);
+        using var ringPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(242, 13, 47), 2.8f);
         g.DrawEllipse(ringPen, 3, 3, 26, 26);
 
         using var moonBrush = new SolidBrush(System.Drawing.Color.FromArgb(238, 242, 249));
