@@ -4,7 +4,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
-### Скачать готовую сборку (`Release v1.0.1`)
+### Скачать готовую сборку (`Release v1.1.0`)
 - **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
 - **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл (работает на любой Windows 10/11 без установки .NET).
 
@@ -38,6 +38,7 @@
 
 ### Сценарии, горячие клавиши и системный трей (`Scenarios & System`)
 - **Сценарии по процессам**: привязка исполняемых файлов (например, игр) к автоматическому переключению режима производительности, темы и частоты экрана.
+- **Настраиваемая двухцветная палитра интерфейса (`Appearance / Palette`)**: выбор **основного цвета** (фон окна, карточек и поверхностей с адаптивным контрастным текстом для тёмных и светлых тем) и **акцентного цвета** (кнопки, активные вкладки, слайдеры, кольца телеметрии, графики и свечения) через нативный WPF HSV/RGB-пикер, HEX-ввод и 6 готовых пресетов.
 - **Перехват клавиши Armoury Crate / M4**: прослушивание событий WMI и HID для быстрого открытия или разворачивания окна Eclipse.
 - **Кастомное тёмное меню трея и диагностика**: сворачивание в трей, всплывающий мини-виджет (`TrayMenuWindow`) со скрытием отключённого dGPU, опция автозапуска с Windows (`--minimized`) и выгрузка отчёта `diagnostics.txt`.
 
@@ -69,8 +70,9 @@
 │   │   ├── AsusAcpiService.cs     # ATKACPI DeviceIoControl, HID Aura и горячие клавиши
 │   │   ├── HardwareMonitorService.cs
 │   │   ├── PowerAndConfigService.cs
+│   │   ├── ThemePaletteService.cs # Генератор двухцветной палитры и замороженных кистей
 │   │   └── DisplayService.cs
-│   ├── Controls/                  # TelemetryRing, ThermalChart, FanCurveEditor, TufKeyboardControl, LunarBannerArt
+│   ├── Controls/                  # TelemetryRing, ThermalChart, FanCurveEditor, TufKeyboardControl, LunarBannerArt, EclipseColorPicker
 │   ├── ViewModels/MainViewModel.cs
 │   ├── MainWindow.xaml(.cs)
 │   └── TrayMenuWindow.xaml(.cs)
