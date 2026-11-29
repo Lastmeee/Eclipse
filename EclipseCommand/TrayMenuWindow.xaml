@@ -12,12 +12,12 @@
         SizeToContent="WidthAndHeight"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        Foreground="{StaticResource LunarWhiteBrush}"
+        Foreground="{DynamicResource LunarWhiteBrush}"
         FontFamily="Segoe UI">
 
     <Grid Margin="12">
         <!-- Dynamic Underglow Halo -->
-        <Border CornerRadius="14" Background="#0C0E13" IsHitTestVisible="False">
+        <Border x:Name="TrayHaloBorder" CornerRadius="14" Background="{DynamicResource BgObsidianBrush}" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect Color="{Binding WindowUnderglowColor}"
                                   BlurRadius="20"
@@ -26,65 +26,50 @@
             </Border.Effect>
         </Border>
 
-        <Border Width="312"
+        <Border x:Name="TraySurfaceBorder"
+                Width="312"
                 CornerRadius="14"
-                Background="#F50D1017"
+                Background="{DynamicResource TraySurfaceBrush}"
+                BorderBrush="{DynamicResource WindowBorderBrush}"
                 BorderThickness="1"
                 ClipToBounds="True">
-            <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#40485C" Offset="0" />
-                    <GradientStop Color="#232836" Offset="0.55" />
-                    <GradientStop Color="{Binding WindowUnderglowColor}" Offset="1" />
-                </LinearGradientBrush>
-            </Border.BorderBrush>
 
             <StackPanel>
                 <!-- Top Accent Line -->
-                <Rectangle Height="2" Opacity="0.85">
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="{Binding WindowUnderglowColor}" Offset="0.5" />
-                            <GradientStop Color="#00000000" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
+                <Rectangle Height="2" Opacity="0.85" Fill="{DynamicResource TopAccentLineBrush}" />
 
                 <StackPanel Margin="14,12,14,14">
                     <!-- Header + Live Telemetry Summary -->
                     <Grid Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="8" Height="8" CornerRadius="4" Margin="0,0,8,0">
-                                <Border.Background>
-                                    <SolidColorBrush Color="{Binding WindowUnderglowColor}" />
-                                </Border.Background>
+                            <Border Width="8" Height="8" CornerRadius="4" Margin="0,0,8,0"
+                                    Background="{DynamicResource CrimsonBrush}">
                                 <Border.Effect>
                                     <DropShadowEffect Color="{Binding WindowUnderglowColor}" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
                                 </Border.Effect>
                             </Border>
                             <TextBlock Text="ECLIPSE"
-                                       Foreground="#F8FAFC"
+                                       Foreground="{DynamicResource TextStrongBrush}"
                                        FontSize="12"
                                        FontWeight="Bold" />
                         </StackPanel>
 
                         <Border HorizontalAlignment="Right"
-                                Background="#171C27"
-                                BorderBrush="#2A3142"
+                                Background="{DynamicResource BgBadgeBrush}"
+                                BorderBrush="{DynamicResource BorderControlBrush}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="7,2">
                             <TextBlock Text="{Binding ActivePerformanceMode}"
-                                       Foreground="#CBD5E1"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold" />
                         </Border>
                     </Grid>
 
                     <!-- 3 Compact Circular Gauges (Disabled dGPU / iGPU auto-collapsed in tray only) -->
-                    <Border Background="#131722"
-                            BorderBrush="#242A3A"
+                    <Border Background="{DynamicResource TrayTileBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="1"
                             CornerRadius="10"
                             Padding="8,8"
@@ -98,7 +83,7 @@
                                                             PrimaryValue="{Binding GpuTempText}"
                                                             SecondaryValue="{Binding GpuWattsText}"
                                                             Progress="{Binding GpuRingProgress}"
-                                                            AccentColor="#EEF2F9" />
+                                                            AccentColor="{DynamicResource LunarWhiteColor}" />
                                 </Viewbox>
                             </StackPanel>
 
@@ -121,7 +106,7 @@
                                                             PrimaryValue="{Binding CpuTempText}"
                                                             SecondaryValue="{Binding CpuWattsText}"
                                                             Progress="{Binding CpuRingProgress}"
-                                                            AccentColor="{Binding WindowUnderglowColor}" />
+                                                            AccentColor="{DynamicResource CrimsonColor}" />
                                 </Viewbox>
                             </StackPanel>
                         </UniformGrid>
@@ -129,7 +114,7 @@
 
                     <!-- Performance Mode Quick Switch -->
                     <TextBlock Text="PERFORMANCE MODE"
-                               Foreground="#8E98AB"
+                               Foreground="{DynamicResource LunarMutedBrush}"
                                FontSize="10"
                                FontWeight="SemiBold"
                                Margin="0,0,0,6" />
@@ -174,7 +159,7 @@
                     <!-- GPU Mode Quick Switch -->
                     <StackPanel Visibility="{Binding SupportsGpuEco, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="GPU MODE"
-                                   Foreground="#8E98AB"
+                                   Foreground="{DynamicResource LunarMutedBrush}"
                                    FontSize="10"
                                    FontWeight="SemiBold"
                                    Margin="0,0,0,6" />
@@ -208,7 +193,7 @@
                         </UniformGrid>
                     </StackPanel>
 
-                    <Border Height="1" Background="#222838" Margin="0,0,0,10" />
+                    <Border Height="1" Background="{DynamicResource BorderDividerBrush}" Margin="0,0,0,10" />
 
                     <!-- Open & Exit Actions -->
                     <Grid>

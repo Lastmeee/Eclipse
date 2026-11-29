@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using EclipseCommand;
 using EclipseCommand.Controls;
 using EclipseCommand.Converters;
@@ -202,5 +203,91 @@ public sealed class CompatibilityTests
                 else if (File.Exists(configPath)) File.Delete(configPath);
             }
         });
+    }
+
+    [Fact]
+    public void AppConfiguration_DefaultUiPaletteProperties_MatchEclipseDefaults()
+    {
+        var cfg = new AppConfiguration();
+        Assert.Equal("#0C0E13", cfg.PrimaryUiHexColor);
+        Assert.Equal("#F20D2F", cfg.AccentUiHexColor);
+        Assert.False(cfg.SyncAppAccentWithAuraPreset);
+    }
+
+    [Fact]
+    public void ThemePaletteService_GeneratesFrozenBrushes_AndAdaptiveContrast_ForDarkAndLightPrimary()
+    {
+        var darkPalette = ThemePaletteService.BuildPalette("#0C0E13", "#F20D2F");
+        Assert.False(darkPalette.IsLightPrimary);
+        Assert.Equal("#0C0E13", darkPalette.PrimaryHex);
+        Assert.Equal("#F20D2F", darkPalette.AccentHex);
+        Assert.Equal(Color.FromRgb(0x0C, 0x0E, 0x13), darkPalette.BgObsidianColor);
+        Assert.Equal(Color.FromRgb(0xEB, 0xF0, 0xFA), darkPalette.ChartSecondaryColor);
+        Assert.True(ThemePaletteService.GetRelativeLuminance(darkPalette.LunarWhiteColor) > 0.7);
+        Assert.True(ThemePaletteService.GetContrastRatio(darkPalette.LunarWhiteColor, darkPalette.CardSurfaceTopColor) >= 7.0);
+        Assert.Equal(Colors.White, darkPalette.AccentForegroundBrush.Color);
+        AssertAllPaletteBrushesFrozen(darkPalette);
+
+        var lightPalette = ThemePaletteService.BuildPalette("#EEF2F7", "#E11D48");
+        Assert.True(lightPalette.IsLightPrimary);
+        Assert.True(ThemePaletteService.GetRelativeLuminance(lightPalette.LunarWhiteColor) < 0.05);
+        Assert.True(ThemePaletteService.GetContrastRatio(lightPalette.LunarWhiteColor, lightPalette.CardSurfaceTopColor) >= 7.0);
+        Assert.True(ThemePaletteService.GetContrastRatio(lightPalette.LunarMutedColor, lightPalette.CardSurfaceTopColor) >= 4.5);
+        AssertAllPaletteBrushesFrozen(lightPalette);
+
+        // Bright silver accent switches button foreground to dark contrast ink
+        var brightAccentPalette = ThemePaletteService.BuildPalette("#0C0E13", "#E2E8F0");
+        Assert.True(ThemePaletteService.GetContrastRatio(brightAccentPalette.AccentForegroundBrush.Color, brightAccentPalette.AccentColor) >= 7.0);
+        AssertAllPaletteBrushesFrozen(brightAccentPalette);
+
+        // Pure white primary still separates borders/cards and preserves dark contrast text
+        var pureWhitePalette = ThemePaletteService.BuildPalette("#FFFFFF", "#38BDF8");
+        Assert.True(pureWhitePalette.IsLightPrimary);
+        Assert.NotEqual(Colors.White, pureWhitePalette.BorderSubtleColor);
+        Assert.True(ThemePaletteService.GetContrastRatio(pureWhitePalette.LunarWhiteColor, pureWhitePalette.BgObsidianColor) >= 7.0);
+        AssertAllPaletteBrushesFrozen(pureWhitePalette);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    [InlineData("   ", "not-a-hex")]
+    [InlineData("#12", "#GGGGGG")]
+    [InlineData("#12345", "1234567")]
+    public void ThemePaletteService_InvalidHexInputs_FallbackToDefaultsSafely(string? primaryHex, string? accentHex)
+    {
+        Assert.False(ThemePaletteService.TryParseHexColor(accentHex, out _));
+
+        var fallback = ThemePaletteService.BuildPalette(primaryHex, accentHex);
+        Assert.Equal("#0C0E13", fallback.PrimaryHex);
+        Assert.Equal("#F20D2F", fallback.AccentHex);
+        Assert.Equal(255, fallback.PrimaryColor.A);
+        Assert.Equal(255, fallback.AccentColor.A);
+    }
+
+    [Theory]
+    [InlineData("#fff", 255, 255, 255)]
+    [InlineData("38bdf8", 0x38, 0xBD, 0xF8)]
+    [InlineData("#2010B981", 0x10, 0xB9, 0x81)]
+    public void ThemePaletteService_ParsesHexVariantsAsOpaqueRgb(string input, byte r, byte g, byte b)
+    {
+        Assert.True(ThemePaletteService.TryParseHexColor(input, out Color parsed));
+        Assert.Equal(255, parsed.A);
+        Assert.Equal(Color.FromRgb(r, g, b), parsed);
+    }
+
+    private static void AssertAllPaletteBrushesFrozen(ThemePalette palette)
+    {
+        var brushProps = typeof(ThemePalette)
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(p => typeof(Brush).IsAssignableFrom(p.PropertyType))
+            .ToList();
+
+        Assert.NotEmpty(brushProps);
+        foreach (var prop in brushProps)
+        {
+            var brush = Assert.IsAssignableFrom<Brush>(prop.GetValue(palette));
+            Assert.True(brush.IsFrozen, $"Brush property {prop.Name} must be frozen.");
+        }
     }
 }

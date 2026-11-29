@@ -16,9 +16,9 @@
 
             <!-- Inner concentric track -->
             <Ellipse Width="156" Height="156" Canvas.Left="30" Canvas.Top="30"
-                     Stroke="#283040" StrokeThickness="10" Fill="#0F1219" />
+                     Stroke="{DynamicResource RingTrackBrush}" StrokeThickness="10" Fill="{DynamicResource RingInnerFillBrush}" />
             <Ellipse Width="134" Height="134" Canvas.Left="41" Canvas.Top="41"
-                     Stroke="#1D222E" StrokeThickness="1" />
+                     Stroke="{DynamicResource RingInnerBorderBrush}" StrokeThickness="1" />
 
             <!-- Glowing Progress Arc -->
             <Path x:Name="ProgressArcGlow" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.78">
@@ -33,26 +33,26 @@
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText"
                        Text="GPU"
-                       Foreground="#9CA5B8"
+                       Foreground="{DynamicResource LunarMutedBrush}"
                        FontSize="13"
                        FontWeight="SemiBold"
                        HorizontalAlignment="Center" />
             <TextBlock x:Name="PrimaryText"
                        Text="120W"
-                       Foreground="#FFFFFF"
+                       Foreground="{DynamicResource TextStrongBrush}"
                        FontSize="30"
                        FontWeight="SemiBold"
                        HorizontalAlignment="Center"
                        Margin="0,1,0,1" />
             <TextBlock x:Name="SecondaryText"
                        Text="61°C"
-                       Foreground="#C5CDDC"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        FontSize="16"
                        FontWeight="Medium"
                        HorizontalAlignment="Center" />
             <TextBlock x:Name="DetailText"
                        Text="82% • 2140 MHz"
-                       Foreground="#7C869B"
+                       Foreground="{DynamicResource TextDimBrush}"
                        FontSize="10.5"
                        HorizontalAlignment="Center"
                        Margin="0,3,0,0" />

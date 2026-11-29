@@ -175,6 +175,20 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => _viewModel.ApplyBatteryLimitCommand.Execute(null));
     }
 
+    private void OnPaletteSliderMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        Dispatcher.BeginInvoke(() => _viewModel.CommitUiPaletteSaveCommand.Execute(null));
+    }
+
+    private void OnPaletteHexKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _viewModel.ApplyCustomUiColorsCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnRestartAsAdminClick(object sender, RoutedEventArgs e)
     {
         // Allow Application.Current.Shutdown() inside RestartAsAdminCommand to exit even if MinimizeToTrayOnClose is enabled.

@@ -9,20 +9,61 @@ namespace EclipseCommand.Controls;
 
 public partial class ThermalChart : UserControl
 {
-    private static readonly SolidColorBrush HorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
-    private static readonly SolidColorBrush VerticalGridBrush = CreateFrozenBrush(Color.FromArgb(16, 210, 220, 240));
+    private static readonly Color DefaultCpuStrokeColor = Color.FromRgb(0xFF, 0x1A, 0x3C);
+    private static readonly Color DefaultGpuStrokeColor = Color.FromRgb(0xEB, 0xF0, 0xFA);
 
-    private static readonly Color GpuStrokeColor = Color.FromRgb(0xEB, 0xF0, 0xFA);
-    private static readonly Color CpuStrokeColor = Color.FromRgb(0xFF, 0x1A, 0x3C);
+    private static readonly SolidColorBrush DefaultHorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
+    private static readonly SolidColorBrush DefaultVerticalGridBrush = CreateFrozenBrush(Color.FromArgb(16, 210, 220, 240));
 
-    private static readonly SolidColorBrush GpuStrokeBrush = CreateFrozenBrush(GpuStrokeColor);
-    private static readonly SolidColorBrush CpuStrokeBrush = CreateFrozenBrush(CpuStrokeColor);
+    public static readonly DependencyProperty CpuAccentColorProperty =
+        DependencyProperty.Register(nameof(CpuAccentColor), typeof(Color), typeof(ThermalChart),
+            new PropertyMetadata(DefaultCpuStrokeColor, (d, _) => ((ThermalChart)d).OnSeriesColorChanged()));
 
-    private static readonly LinearGradientBrush GpuFillBrush = CreateFrozenGradient(Color.FromArgb(46, 226, 232, 240), GpuStrokeColor);
-    private static readonly LinearGradientBrush CpuFillBrush = CreateFrozenGradient(Color.FromArgb(95, 242, 13, 47), CpuStrokeColor);
+    public static readonly DependencyProperty GpuAccentColorProperty =
+        DependencyProperty.Register(nameof(GpuAccentColor), typeof(Color), typeof(ThermalChart),
+            new PropertyMetadata(DefaultGpuStrokeColor, (d, _) => ((ThermalChart)d).OnSeriesColorChanged()));
 
-    private static readonly DropShadowEffect GpuGlowEffect = CreateFrozenGlow(GpuStrokeColor);
-    private static readonly DropShadowEffect CpuGlowEffect = CreateFrozenGlow(CpuStrokeColor);
+    public static readonly DependencyProperty HorizontalGridBrushProperty =
+        DependencyProperty.Register(nameof(HorizontalGridBrush), typeof(Brush), typeof(ThermalChart),
+            new PropertyMetadata(DefaultHorizontalGridBrush, (d, _) => ((ThermalChart)d).OnGridBrushChanged()));
+
+    public static readonly DependencyProperty VerticalGridBrushProperty =
+        DependencyProperty.Register(nameof(VerticalGridBrush), typeof(Brush), typeof(ThermalChart),
+            new PropertyMetadata(DefaultVerticalGridBrush, (d, _) => ((ThermalChart)d).OnGridBrushChanged()));
+
+    public Color CpuAccentColor
+    {
+        get => (Color)GetValue(CpuAccentColorProperty);
+        set => SetValue(CpuAccentColorProperty, value);
+    }
+
+    public Color GpuAccentColor
+    {
+        get => (Color)GetValue(GpuAccentColorProperty);
+        set => SetValue(GpuAccentColorProperty, value);
+    }
+
+    public Brush HorizontalGridBrush
+    {
+        get => (Brush)GetValue(HorizontalGridBrushProperty);
+        set => SetValue(HorizontalGridBrushProperty, value);
+    }
+
+    public Brush VerticalGridBrush
+    {
+        get => (Brush)GetValue(VerticalGridBrushProperty);
+        set => SetValue(VerticalGridBrushProperty, value);
+    }
+
+    private Color _cachedCpuColor;
+    private SolidColorBrush _cpuStrokeBrush = null!;
+    private LinearGradientBrush _cpuFillBrush = null!;
+    private DropShadowEffect _cpuGlowEffect = null!;
+
+    private Color _cachedGpuColor;
+    private SolidColorBrush _gpuStrokeBrush = null!;
+    private LinearGradientBrush _gpuFillBrush = null!;
+    private DropShadowEffect _gpuGlowEffect = null!;
 
     private IReadOnlyList<TelemetrySample> _samples = Array.Empty<TelemetrySample>();
     private double _lastGridW = -1;
@@ -31,6 +72,7 @@ public partial class ThermalChart : UserControl
     public ThermalChart()
     {
         InitializeComponent();
+        RebuildSeriesResourcesIfNeeded();
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) Redraw();
@@ -42,6 +84,49 @@ public partial class ThermalChart : UserControl
         _samples = samples;
         if (ShouldRender())
             Redraw();
+    }
+
+    public void UpdateAccentColors(Color cpuAccent, Color? gpuAccent = null)
+    {
+        CpuAccentColor = cpuAccent;
+        if (gpuAccent.HasValue)
+            GpuAccentColor = gpuAccent.Value;
+    }
+
+    private void OnSeriesColorChanged()
+    {
+        RebuildSeriesResourcesIfNeeded();
+        if (ShouldRender())
+            Redraw();
+    }
+
+    private void OnGridBrushChanged()
+    {
+        _lastGridW = -1;
+        _lastGridH = -1;
+        if (ShouldRender())
+            Redraw();
+    }
+
+    private void RebuildSeriesResourcesIfNeeded()
+    {
+        Color cpuColor = CpuAccentColor;
+        if (_cpuStrokeBrush is null || _cachedCpuColor != cpuColor)
+        {
+            _cachedCpuColor = cpuColor;
+            _cpuStrokeBrush = CreateFrozenBrush(cpuColor);
+            _cpuFillBrush = CreateFrozenGradient(Color.FromArgb(95, cpuColor.R, cpuColor.G, cpuColor.B), cpuColor);
+            _cpuGlowEffect = CreateFrozenGlow(cpuColor);
+        }
+
+        Color gpuColor = GpuAccentColor;
+        if (_gpuStrokeBrush is null || _cachedGpuColor != gpuColor)
+        {
+            _cachedGpuColor = gpuColor;
+            _gpuStrokeBrush = CreateFrozenBrush(gpuColor);
+            _gpuFillBrush = CreateFrozenGradient(Color.FromArgb(46, gpuColor.R, gpuColor.G, gpuColor.B), gpuColor);
+            _gpuGlowEffect = CreateFrozenGlow(gpuColor);
+        }
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
@@ -57,11 +142,16 @@ public partial class ThermalChart : UserControl
         double h = ActualHeight;
         if (w < 20 || h < 20 || Visibility != Visibility.Visible) return;
 
+        RebuildSeriesResourcesIfNeeded();
+
         if (Math.Abs(w - _lastGridW) > 0.5 || Math.Abs(h - _lastGridH) > 0.5)
         {
             _lastGridW = w;
             _lastGridH = h;
             GridCanvas.Children.Clear();
+
+            Brush hGridBrush = EnsureFrozenBrush(HorizontalGridBrush, DefaultHorizontalGridBrush);
+            Brush vGridBrush = EnsureFrozenBrush(VerticalGridBrush, DefaultVerticalGridBrush);
 
             // Subtle horizontal & vertical tactical gridlines
             int rows = 4;
@@ -74,7 +164,7 @@ public partial class ThermalChart : UserControl
                     X2 = w,
                     Y1 = y,
                     Y2 = y,
-                    Stroke = HorizontalGridBrush,
+                    Stroke = hGridBrush,
                     StrokeThickness = 1
                 });
             }
@@ -89,7 +179,7 @@ public partial class ThermalChart : UserControl
                     X2 = x,
                     Y1 = 0,
                     Y2 = h,
-                    Stroke = VerticalGridBrush,
+                    Stroke = vGridBrush,
                     StrokeThickness = 1
                 });
             }
@@ -103,10 +193,10 @@ public partial class ThermalChart : UserControl
         if (!hasGpuData && !hasCpuData) return;
 
         if (hasGpuData)
-            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.GpuTempC, w, h), h, GpuStrokeBrush, GpuFillBrush, GpuGlowEffect);
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.GpuTempC, w, h), h, _gpuStrokeBrush, _gpuFillBrush, _gpuGlowEffect);
 
         if (hasCpuData)
-            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.CpuTempC, w, h), h, CpuStrokeBrush, CpuFillBrush, CpuGlowEffect);
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.CpuTempC, w, h), h, _cpuStrokeBrush, _cpuFillBrush, _cpuGlowEffect);
     }
 
     private static List<Point> BuildSeriesPoints(
@@ -151,6 +241,24 @@ public partial class ThermalChart : UserControl
             StrokeThickness = 2.5,
             Effect = glowEffect
         });
+    }
+
+    private static Brush EnsureFrozenBrush(Brush? brush, Brush fallback)
+    {
+        if (brush is null)
+            return fallback;
+
+        if (brush.IsFrozen)
+            return brush;
+
+        if (brush.CanFreeze)
+        {
+            var clone = brush.Clone();
+            clone.Freeze();
+            return clone;
+        }
+
+        return brush;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)

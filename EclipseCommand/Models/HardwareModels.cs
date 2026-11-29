@@ -170,6 +170,10 @@ public sealed class AppConfiguration
     public GpuMode ActiveGpuMode { get; set; } = GpuMode.Standard;
     public ThemePresetId ActiveThemePreset { get; set; } = ThemePresetId.BloodMoon;
 
+    public string PrimaryUiHexColor { get; set; } = "#0C0E13";
+    public string AccentUiHexColor { get; set; } = "#F20D2F";
+    public bool SyncAppAccentWithAuraPreset { get; set; } = false;
+
     public int SplWatts { get; set; } = 65;
     public int SpptWatts { get; set; } = 80;
     public int FpptWatts { get; set; } = 95;
