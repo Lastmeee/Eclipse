@@ -15,12 +15,15 @@ public partial class TrayMenuWindow : Window
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
-    public TrayMenuWindow(MainViewModel viewModel, Action openAction, Action exitAction)
+    public TrayMenuWindow(MainViewModel viewModel, Action openAction, Action exitAction, Action<bool>? visibilityChanged = null)
     {
         InitializeComponent();
         DataContext = viewModel;
         _openAction = openAction;
         _exitAction = exitAction;
+
+        if (visibilityChanged is not null)
+            IsVisibleChanged += (_, _) => visibilityChanged(IsVisible);
 
         Deactivated += (_, _) => Hide();
         PreviewKeyDown += (_, e) =>

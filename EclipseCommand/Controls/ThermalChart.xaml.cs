@@ -13,65 +13,89 @@ public partial class ThermalChart : UserControl
     private static readonly SolidColorBrush VerticalGridBrush = CreateFrozenBrush(Color.FromArgb(16, 210, 220, 240));
 
     private static readonly Color GpuStrokeColor = Color.FromRgb(0xEB, 0xF0, 0xFA);
-    private static readonly Color GpuFillTopColor = Color.FromArgb(46, 226, 232, 240);
     private static readonly Color CpuStrokeColor = Color.FromRgb(0xFF, 0x1A, 0x3C);
-    private static readonly Color CpuFillTopColor = Color.FromArgb(95, 242, 13, 47);
+
+    private static readonly SolidColorBrush GpuStrokeBrush = CreateFrozenBrush(GpuStrokeColor);
+    private static readonly SolidColorBrush CpuStrokeBrush = CreateFrozenBrush(CpuStrokeColor);
+
+    private static readonly LinearGradientBrush GpuFillBrush = CreateFrozenGradient(Color.FromArgb(46, 226, 232, 240), GpuStrokeColor);
+    private static readonly LinearGradientBrush CpuFillBrush = CreateFrozenGradient(Color.FromArgb(95, 242, 13, 47), CpuStrokeColor);
+
+    private static readonly DropShadowEffect GpuGlowEffect = CreateFrozenGlow(GpuStrokeColor);
+    private static readonly DropShadowEffect CpuGlowEffect = CreateFrozenGlow(CpuStrokeColor);
 
     private IReadOnlyList<TelemetrySample> _samples = Array.Empty<TelemetrySample>();
+    private double _lastGridW = -1;
+    private double _lastGridH = -1;
 
     public ThermalChart()
     {
         InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) Redraw();
+        };
     }
 
     public void UpdateSamples(IReadOnlyList<TelemetrySample> samples)
     {
         _samples = samples;
+        if (ShouldRender())
+            Redraw();
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
         Redraw();
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
+    private bool ShouldRender() => Visibility == Visibility.Visible && (PresentationSource.FromVisual(this) is null || IsVisible);
 
     private void Redraw()
     {
         double w = ActualWidth;
         double h = ActualHeight;
-        if (w < 20 || h < 20) return;
+        if (w < 20 || h < 20 || Visibility != Visibility.Visible) return;
 
-        GridCanvas.Children.Clear();
+        if (Math.Abs(w - _lastGridW) > 0.5 || Math.Abs(h - _lastGridH) > 0.5)
+        {
+            _lastGridW = w;
+            _lastGridH = h;
+            GridCanvas.Children.Clear();
+
+            // Subtle horizontal & vertical tactical gridlines
+            int rows = 4;
+            for (int r = 0; r <= rows; r++)
+            {
+                double y = r * (h / rows);
+                GridCanvas.Children.Add(new Line
+                {
+                    X1 = 0,
+                    X2 = w,
+                    Y1 = y,
+                    Y2 = y,
+                    Stroke = HorizontalGridBrush,
+                    StrokeThickness = 1
+                });
+            }
+
+            int cols = 10;
+            for (int c = 1; c < cols; c++)
+            {
+                double x = c * (w / cols);
+                GridCanvas.Children.Add(new Line
+                {
+                    X1 = x,
+                    X2 = x,
+                    Y1 = 0,
+                    Y2 = h,
+                    Stroke = VerticalGridBrush,
+                    StrokeThickness = 1
+                });
+            }
+        }
+
         SeriesCanvas.Children.Clear();
-
-        // Subtle horizontal & vertical tactical gridlines
-        int rows = 4;
-        for (int r = 0; r <= rows; r++)
-        {
-            double y = r * (h / rows);
-            GridCanvas.Children.Add(new Line
-            {
-                X1 = 0,
-                X2 = w,
-                Y1 = y,
-                Y2 = y,
-                Stroke = HorizontalGridBrush,
-                StrokeThickness = 1
-            });
-        }
-
-        int cols = 10;
-        for (int c = 1; c < cols; c++)
-        {
-            double x = c * (w / cols);
-            GridCanvas.Children.Add(new Line
-            {
-                X1 = x,
-                X2 = x,
-                Y1 = 0,
-                Y2 = h,
-                Stroke = VerticalGridBrush,
-                StrokeThickness = 1
-            });
-        }
-
         if (_samples.Count < 2) return;
 
         bool hasGpuData = _samples.Any(s => s.GpuTempC > 0);
@@ -79,10 +103,10 @@ public partial class ThermalChart : UserControl
         if (!hasGpuData && !hasCpuData) return;
 
         if (hasGpuData)
-            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.GpuTempC, w, h), h, GpuStrokeColor, GpuFillTopColor);
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.GpuTempC, w, h), h, GpuStrokeBrush, GpuFillBrush, GpuGlowEffect);
 
         if (hasCpuData)
-            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.CpuTempC, w, h), h, CpuStrokeColor, CpuFillTopColor);
+            DrawSmoothSeries(BuildSeriesPoints(_samples, s => s.CpuTempC, w, h), h, CpuStrokeBrush, CpuFillBrush, CpuGlowEffect);
     }
 
     private static List<Point> BuildSeriesPoints(
@@ -104,36 +128,29 @@ public partial class ThermalChart : UserControl
         return pts;
     }
 
-    private void DrawSmoothSeries(List<Point> pts, double height, Color strokeColor, Color fillTop)
+    private void DrawSmoothSeries(
+        List<Point> pts,
+        double height,
+        SolidColorBrush strokeBrush,
+        LinearGradientBrush fillBrush,
+        DropShadowEffect glowEffect)
     {
         var lineGeo = BuildSmoothGeometry(pts, closeToHeight: null);
         var areaGeo = BuildSmoothGeometry(pts, closeToHeight: height);
 
-        var fillBrush = new LinearGradientBrush(fillTop, Color.FromArgb(0, strokeColor.R, strokeColor.G, strokeColor.B), 90);
-        fillBrush.Freeze();
-
-        var areaPath = new Path
+        SeriesCanvas.Children.Add(new Path
         {
             Data = areaGeo,
             Fill = fillBrush
-        };
-        SeriesCanvas.Children.Add(areaPath);
+        });
 
-        var strokeBrush = CreateFrozenBrush(strokeColor);
-        var strokePath = new Path
+        SeriesCanvas.Children.Add(new Path
         {
             Data = lineGeo,
             Stroke = strokeBrush,
             StrokeThickness = 2.5,
-            Effect = new DropShadowEffect
-            {
-                Color = strokeColor,
-                BlurRadius = 10,
-                ShadowDepth = 0,
-                Opacity = 0.82
-            }
-        };
-        SeriesCanvas.Children.Add(strokePath);
+            Effect = glowEffect
+        });
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
@@ -141,6 +158,26 @@ public partial class ThermalChart : UserControl
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         return brush;
+    }
+
+    private static LinearGradientBrush CreateFrozenGradient(Color fillTop, Color strokeColor)
+    {
+        var brush = new LinearGradientBrush(fillTop, Color.FromArgb(0, strokeColor.R, strokeColor.G, strokeColor.B), 90);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static DropShadowEffect CreateFrozenGlow(Color color)
+    {
+        var effect = new DropShadowEffect
+        {
+            Color = color,
+            BlurRadius = 10,
+            ShadowDepth = 0,
+            Opacity = 0.82
+        };
+        effect.Freeze();
+        return effect;
     }
 
     private static PathGeometry BuildSmoothGeometry(List<Point> pts, double? closeToHeight)

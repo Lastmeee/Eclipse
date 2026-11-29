@@ -19,6 +19,8 @@ public partial class TufKeyboardControl : UserControl
         set => SetValue(IsCompactLayoutProperty, value);
     }
 
+    private static readonly SolidColorBrush NormalFillBrush = CreateFrozenBrush(Color.FromRgb(0x14, 0x17, 0x20));
+
     private readonly List<(Border Box, TextBlock Label, bool IsWasd)> _keyVisuals = new();
     private readonly DispatcherTimer _animTimer;
 
@@ -26,21 +28,29 @@ public partial class TufKeyboardControl : UserControl
     private AuraEffectMode _effectMode = AuraEffectMode.Static;
     private int _brightness = 3;
     private double _phase;
+    private Color? _lastRenderedColor;
+    private double _lastRenderedIntensity = -1;
 
     public TufKeyboardControl()
     {
         InitializeComponent();
         BuildLayout();
 
-        _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
+        _animTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(66)
+        };
         _animTimer.Tick += (_, _) => AnimateStep();
-        _animTimer.Start();
+
+        Loaded += (_, _) => UpdateAnimationTimerState();
         Unloaded += (_, _) => _animTimer.Stop();
+        IsVisibleChanged += (_, _) => UpdateAnimationTimerState();
     }
 
     private void RebuildLayout()
     {
         BuildLayout();
+        _lastRenderedColor = null;
         RenderKeys(_baseColor, _brightness / 3.0);
     }
 
@@ -49,15 +59,42 @@ public partial class TufKeyboardControl : UserControl
         _baseColor = color;
         _effectMode = mode;
         _brightness = Math.Clamp(brightness, 0, 3);
-        RenderKeys(_baseColor, _brightness / 3.0);
+        _lastRenderedColor = null;
+        RenderKeys(_brightness == 0 ? Colors.Transparent : _baseColor, _brightness / 3.0);
+        UpdateAnimationTimerState();
+    }
+
+    private void UpdateAnimationTimerState()
+    {
+        bool shouldAnimate = IsLoaded &&
+                             IsVisible &&
+                             _brightness > 0 &&
+                             _effectMode is AuraEffectMode.Breathing or AuraEffectMode.ColorCycle or AuraEffectMode.Strobing;
+
+        if (shouldAnimate)
+        {
+            if (!_animTimer.IsEnabled)
+                _animTimer.Start();
+        }
+        else if (_animTimer.IsEnabled)
+        {
+            _animTimer.Stop();
+        }
     }
 
     private void AnimateStep()
     {
+        if (!IsVisible)
+        {
+            _animTimer.Stop();
+            return;
+        }
+
         double brightScale = _brightness / 3.0;
         if (_brightness == 0)
         {
             RenderKeys(Colors.Transparent, 0);
+            _animTimer.Stop();
             return;
         }
 
@@ -67,15 +104,15 @@ public partial class TufKeyboardControl : UserControl
         switch (_effectMode)
         {
             case AuraEffectMode.Breathing:
-                _phase += 0.08;
+                _phase += 0.11;
                 intensity = brightScale * (0.25 + 0.75 * (0.5 + 0.5 * Math.Sin(_phase)));
                 break;
             case AuraEffectMode.ColorCycle:
-                _phase = (_phase + 0.012) % 1.0;
+                _phase = (_phase + 0.018) % 1.0;
                 activeColor = HsvToColor(_phase * 360.0, 0.85, 1.0);
                 break;
             case AuraEffectMode.Strobing:
-                _phase += 0.18;
+                _phase += 0.24;
                 intensity = Math.Sin(_phase) > 0.1 ? brightScale : brightScale * 0.12;
                 break;
             case AuraEffectMode.Static:
@@ -90,19 +127,23 @@ public partial class TufKeyboardControl : UserControl
 
     private void RenderKeys(Color color, double intensity)
     {
+        if (_lastRenderedColor == color && Math.Abs(_lastRenderedIntensity - intensity) < 0.005)
+            return;
+
+        _lastRenderedColor = color;
+        _lastRenderedIntensity = intensity;
+
         byte glowAlpha = (byte)Math.Clamp(intensity * 235, 0, 245);
-        byte fillAlpha = (byte)Math.Clamp(intensity * 78, 14, 96);
 
         var borderColor = Color.FromArgb(glowAlpha, color.R, color.G, color.B);
         var wasdFill = Color.FromArgb((byte)Math.Clamp(intensity * 130, 22, 148), color.R, color.G, color.B);
-        var keyFill = Color.FromArgb(fillAlpha, color.R, color.G, color.B);
 
-        UnderGlow.Fill = new SolidColorBrush(Color.FromArgb((byte)(glowAlpha / 2), color.R, color.G, color.B));
+        UnderGlow.Fill = CreateFrozenBrush(Color.FromArgb((byte)(glowAlpha / 2), color.R, color.G, color.B));
 
-        var normalBorderBrush = new SolidColorBrush(borderColor);
-        var normalFillBrush = new SolidColorBrush(Color.FromRgb(0x14, 0x17, 0x20));
-        var wasdFillBrush = new SolidColorBrush(wasdFill);
-        var textBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(110 + intensity * 145, 90, 255),
+        var normalBorderBrush = CreateFrozenBrush(borderColor);
+        var wasdFillBrush = CreateFrozenBrush(wasdFill);
+        var textBrush = CreateFrozenBrush(Color.FromArgb(
+            (byte)Math.Clamp(110 + intensity * 145, 90, 255),
             (byte)Math.Min(255, color.R + 90),
             (byte)Math.Min(255, color.G + 90),
             (byte)Math.Min(255, color.B + 90)));
@@ -110,9 +151,16 @@ public partial class TufKeyboardControl : UserControl
         foreach (var (box, label, isWasd) in _keyVisuals)
         {
             box.BorderBrush = normalBorderBrush;
-            box.Background = isWasd ? wasdFillBrush : normalFillBrush;
+            box.Background = isWasd ? wasdFillBrush : NormalFillBrush;
             label.Foreground = textBrush;
         }
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void BuildLayout()

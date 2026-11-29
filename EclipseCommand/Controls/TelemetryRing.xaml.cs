@@ -43,6 +43,11 @@ public partial class TelemetryRing : UserControl
     public Color AccentColor { get => (Color)GetValue(AccentColorProperty); set => SetValue(AccentColorProperty, value); }
     public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
 
+    private Path? _majorTicksPath;
+    private Path? _minorTicksPath;
+    private Color? _lastAccentColor;
+    private double _lastClampedProgress = -1;
+
     public TelemetryRing()
     {
         InitializeComponent();
@@ -81,31 +86,56 @@ public partial class TelemetryRing : UserControl
         const double cy = 108;
         const int count = 72;
 
-        var majorBrush = CreateFrozenBrush(Color.FromArgb(145, 220, 228, 242));
-        var minorBrush = CreateFrozenBrush(Color.FromArgb(75, 165, 175, 195));
+        var majorGeo = new StreamGeometry();
+        var minorGeo = new StreamGeometry();
 
-        for (int i = 0; i < count; i++)
+        using (var majorCtx = majorGeo.Open())
+        using (var minorCtx = minorGeo.Open())
         {
-            double angle = i * (360.0 / count) * Math.PI / 180.0;
-            bool major = i % 6 == 0;
-            double r1 = major ? 91 : 94;
-            double r2 = 101;
-
-            var line = new Line
+            for (int i = 0; i < count; i++)
             {
-                X1 = cx + r1 * Math.Cos(angle),
-                Y1 = cy + r1 * Math.Sin(angle),
-                X2 = cx + r2 * Math.Cos(angle),
-                Y2 = cy + r2 * Math.Sin(angle),
-                StrokeThickness = major ? 1.5 : 0.9,
-                Stroke = major ? majorBrush : minorBrush
-            };
-            TicksLayer.Children.Add(line);
+                double angle = i * (360.0 / count) * Math.PI / 180.0;
+                bool major = i % 6 == 0;
+                double r1 = major ? 91 : 94;
+                double r2 = 101;
+
+                double cos = Math.Cos(angle);
+                double sin = Math.Sin(angle);
+                var p1 = new Point(cx + r1 * cos, cy + r1 * sin);
+                var p2 = new Point(cx + r2 * cos, cy + r2 * sin);
+
+                var ctx = major ? majorCtx : minorCtx;
+                ctx.BeginFigure(p1, isFilled: false, isClosed: false);
+                ctx.LineTo(p2, isStroked: true, isSmoothJoin: false);
+            }
         }
+
+        majorGeo.Freeze();
+        minorGeo.Freeze();
+
+        _majorTicksPath = new Path
+        {
+            Data = majorGeo,
+            StrokeThickness = 1.5,
+            Stroke = CreateFrozenBrush(Color.FromArgb(145, 220, 228, 242))
+        };
+        _minorTicksPath = new Path
+        {
+            Data = minorGeo,
+            StrokeThickness = 0.9,
+            Stroke = CreateFrozenBrush(Color.FromArgb(75, 165, 175, 195))
+        };
+
+        TicksLayer.Children.Add(_minorTicksPath);
+        TicksLayer.Children.Add(_majorTicksPath);
     }
 
     private void RedrawAccent()
     {
+        if (_lastAccentColor == AccentColor)
+            return;
+
+        _lastAccentColor = AccentColor;
         var brush = CreateFrozenBrush(AccentColor);
         var majorTickBrush = CreateFrozenBrush(Color.FromArgb(185, AccentColor.R, AccentColor.G, AccentColor.B));
         var minorTickBrush = CreateFrozenBrush(Color.FromArgb(85, AccentColor.R, AccentColor.G, AccentColor.B));
@@ -115,14 +145,8 @@ public partial class TelemetryRing : UserControl
         AmbientAura.Stroke = brush;
         AmbientAura.StrokeThickness = 8;
 
-        for (int i = 0; i < TicksLayer.Children.Count; i++)
-        {
-            if (TicksLayer.Children[i] is Line line)
-            {
-                bool major = i % 6 == 0;
-                line.Stroke = major ? majorTickBrush : minorTickBrush;
-            }
-        }
+        if (_majorTicksPath is not null) _majorTicksPath.Stroke = majorTickBrush;
+        if (_minorTicksPath is not null) _minorTicksPath.Stroke = minorTickBrush;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
@@ -135,6 +159,10 @@ public partial class TelemetryRing : UserControl
     private void RedrawArc()
     {
         double clamped = Math.Clamp(Progress, 0.03, 0.995);
+        if (Math.Abs(clamped - _lastClampedProgress) < 0.003)
+            return;
+
+        _lastClampedProgress = clamped;
         const double cx = 108;
         const double cy = 108;
         const double radius = 78;

@@ -736,10 +736,16 @@ public sealed class EmulationAndUiTests
                 var strokeBrush = Assert.IsType<SolidColorBrush>(paths[1].Stroke);
                 Assert.Equal(Color.FromRgb(0xEB, 0xF0, 0xFA), strokeBrush.Color);
 
-                // Verify TelemetryRing also freezes its brushes
+                // Verify TelemetryRing uses frozen Path ticks instead of 72 Line elements
                 var ring = new TelemetryRing();
                 var ticksLayer = (Canvas)ring.FindName("TicksLayer");
-                Assert.All(ticksLayer.Children.OfType<Line>(), l => Assert.True(l.Stroke.IsFrozen));
+                var tickPaths = ticksLayer.Children.OfType<System.Windows.Shapes.Path>().ToList();
+                Assert.Equal(2, tickPaths.Count);
+                Assert.All(tickPaths, p =>
+                {
+                    Assert.True(p.Stroke.IsFrozen);
+                    Assert.True(p.Data.IsFrozen);
+                });
 
                 // 2) UI Simulation mode (HasLiveSensors == false) keeps the seeded initial chart history
                 var simMonitor = new HardwareMonitorService(
@@ -791,6 +797,65 @@ public sealed class EmulationAndUiTests
         {
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(subKeyPath, throwOnMissingSubKey: false);
         }
+    }
+
+    [Fact]
+    public void Optimizations_IdleKeyboardTimerAndHiddenTelemetryPause_WorkAsExpected()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string cfgPath = NewTempConfigPath();
+            try
+            {
+                // 1) Win32 Toolhelp32 process snapshot includes current process cleanly
+                var procs = MainViewModel.GetRunningProcessNames();
+                Assert.Contains(Process.GetCurrentProcess().ProcessName, procs);
+
+                // 2) TufKeyboardControl stops animation timer when Static or hidden
+                var kb = new TufKeyboardControl();
+                var animField = typeof(TufKeyboardControl).GetField("_animTimer", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var kbTimer = (System.Windows.Threading.DispatcherTimer)animField.GetValue(kb)!;
+                Assert.False(kbTimer.IsEnabled);
+
+                kb.UpdateAura(Colors.Red, AuraEffectMode.Breathing, 3);
+                Assert.False(kbTimer.IsEnabled); // Still not loaded/visible in a Window
+
+                // 3) MainViewModel pauses telemetry polling when UI is hidden in tray (unless ThermalReactive)
+                using var acpi = new AsusAcpiService(new MockAcpiTransport());
+                var monitor = new HardwareMonitorService(
+                    acpi,
+                    () => new HardwareSnapshot { HasLiveSensors = true, CpuTempC = 60, GpuTempC = 50, HasDgpu = true, HasIgpu = true },
+                    "ASUS TUF Gaming A18",
+                    "AMD Ryzen 7",
+                    "NVIDIA GeForce RTX",
+                    "AMD Radeon Graphics",
+                    hasDiscreteGpu: true);
+                using var vm = new MainViewModel(
+                    acpi,
+                    monitor,
+                    new DisplayService(() => [60, 144], () => 144, _ => true),
+                    new PowerAndConfigService(cfgPath),
+                    startTimers: true);
+
+                vm.AuraMode = AuraEffectMode.Static;
+                Assert.True(vm.IsTelemetryTimerRunning);
+
+                vm.SetUiVisibility(false);
+                Assert.False(vm.IsTelemetryTimerRunning);
+
+                vm.AuraMode = AuraEffectMode.ThermalReactive;
+                Assert.True(vm.IsTelemetryTimerRunning);
+                Assert.Equal(TimeSpan.FromMilliseconds(2500), vm.TelemetryTimerInterval);
+
+                vm.SetUiVisibility(true);
+                Assert.True(vm.IsTelemetryTimerRunning);
+                Assert.Equal(TimeSpan.FromMilliseconds(1500), vm.TelemetryTimerInterval);
+            }
+            finally
+            {
+                CleanupTempConfig(cfgPath);
+            }
+        });
     }
 
     private static void ExitMainWindow(MainWindow win)

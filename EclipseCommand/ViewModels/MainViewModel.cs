@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,8 +21,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private readonly DispatcherTimer _telemetryTimer;
     private readonly DispatcherTimer _scenarioTimer;
+    private readonly bool _timersEnabled;
     private readonly List<TelemetrySample> _history = new(64);
 
+    private bool _isUiVisible = true;
     private bool? _lastAcState;
     private string? _activeMatchedScenarioId;
     private PerformanceMode? _scenarioSavedPerformanceMode;
@@ -206,7 +210,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshDisplayRates();
         SeedInitialTelemetryHistory();
 
-        _telemetryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        _timersEnabled = startTimers;
+        _telemetryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _telemetryTimer.Tick += (_, _) => PollTelemetry();
 
         _scenarioTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -214,12 +219,52 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (startTimers)
         {
-            _telemetryTimer.Start();
+            UpdateTelemetryTimerState();
             _scenarioTimer.Start();
         }
 
         PollTelemetry();
         SyncAllOnStartup();
+    }
+
+    internal bool IsTelemetryTimerRunning => _telemetryTimer.IsEnabled;
+    internal TimeSpan TelemetryTimerInterval => _telemetryTimer.Interval;
+
+    internal void SetUiVisibility(bool isVisible)
+    {
+        bool becameVisible = isVisible && !_isUiVisible;
+        _isUiVisible = isVisible;
+        UpdateTelemetryTimerState();
+
+        if (becameVisible && _timersEnabled)
+            PollTelemetry();
+    }
+
+    private void UpdateTelemetryTimerState()
+    {
+        if (!_timersEnabled)
+        {
+            if (_telemetryTimer.IsEnabled)
+                _telemetryTimer.Stop();
+            return;
+        }
+
+        if (_isUiVisible)
+        {
+            _telemetryTimer.Interval = TimeSpan.FromMilliseconds(1500);
+            if (!_telemetryTimer.IsEnabled)
+                _telemetryTimer.Start();
+        }
+        else if (AuraMode == AuraEffectMode.ThermalReactive)
+        {
+            _telemetryTimer.Interval = TimeSpan.FromMilliseconds(2500);
+            if (!_telemetryTimer.IsEnabled)
+                _telemetryTimer.Start();
+        }
+        else if (_telemetryTimer.IsEnabled)
+        {
+            _telemetryTimer.Stop();
+        }
     }
 
     internal void RunPollTelemetryNow() => PollTelemetry();
@@ -355,6 +400,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             igpuClock = 800;
         }
 
+        if (!_isUiVisible)
+        {
+            if (AuraMode == AuraEffectMode.ThermalReactive)
+            {
+                Color thermalColor = ComputeThermalColor(Math.Max(cpuTemp, gpuTemp));
+                if (_lastThermalColor is not { } prev ||
+                    prev.R != thermalColor.R ||
+                    prev.G != thermalColor.G ||
+                    prev.B != thermalColor.B)
+                {
+                    _lastThermalColor = thermalColor;
+                    _acpi.ApplyAura(AuraEffectMode.Static, thermalColor, AuraSpeed, AuraBrightness, AuraBootEffect, AuraAwakeEffect, AuraSleepEffect);
+                }
+            }
+            return;
+        }
+
         bool dgpuOff = ActiveGpuMode == GpuMode.Eco
             || (snap.HasLiveSensors && !snap.HasDgpu && (!SupportsGpuEco || (_acpi.IsAcpiConnected && _acpi.GetGpuEco() == 1)));
         bool igpuOff = snap.HasLiveSensors && !snap.HasIgpu;
@@ -467,6 +529,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         // Game / Process watcher
+        if (_activeMatchedScenarioId is null && RunningProcessNamesProvider is null && !Scenarios.Any(r => r.IsEnabled))
+            return;
+
         try
         {
             IReadOnlySet<string> runningNames = RunningProcessNamesProvider?.Invoke() ?? GetRunningProcessNames();
@@ -516,41 +581,69 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static HashSet<string> GetRunningProcessNames()
+    internal static HashSet<string> GetRunningProcessNames()
     {
         var runningNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Process[] processes = Process.GetProcesses();
+        IntPtr snapshot = CreateToolhelp32Snapshot(0x00000002 /* TH32CS_SNAPPROCESS */, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+            return runningNames;
+
         try
         {
-            foreach (var proc in processes)
+            var entry = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
+            if (Process32FirstW(snapshot, ref entry))
             {
-                try
+                do
                 {
-                    if (!string.IsNullOrWhiteSpace(proc.ProcessName))
-                        runningNames.Add(proc.ProcessName);
+                    if (!string.IsNullOrWhiteSpace(entry.szExeFile))
+                    {
+                        string name = entry.szExeFile.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                            ? entry.szExeFile[..^4]
+                            : Path.GetFileNameWithoutExtension(entry.szExeFile);
+                        if (!string.IsNullOrEmpty(name))
+                            runningNames.Add(name);
+                    }
                 }
-                catch
-                {
-                    // Ignore inaccessible or exiting processes
-                }
+                while (Process32NextW(snapshot, ref entry));
             }
         }
         finally
         {
-            foreach (var proc in processes)
-            {
-                try
-                {
-                    proc.Dispose();
-                }
-                catch
-                {
-                    // Ignore disposal errors
-                }
-            }
+            CloseHandle(snapshot);
         }
 
         return runningNames;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32FirstW(IntPtr hSnapshot, ref PROCESSENTRY32W lppe);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32NextW(IntPtr hSnapshot, ref PROCESSENTRY32W lppe);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public UIntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
     }
 
     [RelayCommand]
@@ -942,6 +1035,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _config.AutoAcBatteryScenario = value;
         SaveConfig();
+    }
+
+    partial void OnAuraModeChanged(AuraEffectMode value)
+    {
+        UpdateTelemetryTimerState();
     }
 
     private void UpdateThemeUnderglow(ThemePresetId id)

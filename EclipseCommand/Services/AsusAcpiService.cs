@@ -697,7 +697,7 @@ public sealed class AsusAcpiService : IDisposable
             if (!dev.TryOpen(out var stream)) return;
             using (stream)
             {
-                stream.ReadTimeout = 500;
+                stream.ReadTimeout = 4000;
                 byte[] buffer = new byte[Math.Max(64, dev.GetMaxInputReportLength())];
 
                 while (!token.IsCancellationRequested)

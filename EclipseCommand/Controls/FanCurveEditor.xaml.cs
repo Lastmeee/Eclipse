@@ -20,9 +20,17 @@ public partial class FanCurveEditor : UserControl
         set => SetValue(AccentColorProperty, value);
     }
 
+    private static readonly SolidColorBrush HorizontalGridBrush = CreateFrozenBrush(Color.FromArgb(24, 210, 220, 240));
+    private static readonly SolidColorBrush VerticalGridBrush = CreateFrozenBrush(Color.FromArgb(18, 210, 220, 240));
+    private static readonly SolidColorBrush AxisLabelBrush = CreateFrozenBrush(Color.FromRgb(0x76, 0x80, 0x94));
+    private static readonly SolidColorBrush LiveTempBrush = CreateFrozenBrush(Color.FromArgb(130, 240, 244, 252));
+    private static readonly SolidColorBrush NodeFillBrush = CreateFrozenBrush(Color.FromRgb(0xF1, 0xF5, 0xF9));
+    private static readonly DoubleCollection LiveDashArray = CreateFrozenDashArray();
+
     private List<FanCurvePoint> _points = AppConfiguration.DefaultCpuCurve();
     private double _liveTempC = 55;
     private int _dragIndex = -1;
+    private Line? _liveTempLine;
 
     private const double PadLeft = 34;
     private const double PadRight = 14;
@@ -47,21 +55,68 @@ public partial class FanCurveEditor : UserControl
             }
         };
         PlotCanvas.MouseMove += OnCanvasMouseMove;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) Redraw();
+        };
     }
 
     public void SetPoints(List<FanCurvePoint> points)
     {
         _points = points;
-        Redraw();
+        if (ShouldRender())
+            Redraw();
     }
 
     public void SetLiveTemperature(double tempC)
     {
+        if (Math.Abs(_liveTempC - tempC) < 0.2)
+            return;
+
         _liveTempC = tempC;
+        if (!ShouldRender())
+            return;
+
+        if (_liveTempLine is not null)
+        {
+            UpdateLiveTempLinePosition();
+        }
+        else
+        {
+            Redraw();
+        }
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
         Redraw();
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
+    private bool ShouldRender() => Visibility == Visibility.Visible && (PresentationSource.FromVisual(this) is null || IsVisible);
+
+    private void UpdateLiveTempLinePosition()
+    {
+        if (_liveTempLine is null) return;
+        double w = ActualWidth;
+        double h = ActualHeight;
+        if (w < 80 || h < 80) return;
+
+        if (_liveTempC is >= MinTemp and <= MaxTemp)
+        {
+            double plotW = w - PadLeft - PadRight;
+            double plotH = h - PadTop - PadBottom;
+            double lx = PadLeft + plotW * ((_liveTempC - MinTemp) / (MaxTemp - MinTemp));
+            _liveTempLine.X1 = lx;
+            _liveTempLine.X2 = lx;
+            _liveTempLine.Y1 = PadTop;
+            _liveTempLine.Y2 = PadTop + plotH;
+            _liveTempLine.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _liveTempLine.Visibility = Visibility.Collapsed;
+        }
+    }
 
     private void OnCanvasMouseMove(object sender, MouseEventArgs e)
     {
@@ -96,7 +151,7 @@ public partial class FanCurveEditor : UserControl
     {
         double w = ActualWidth;
         double h = ActualHeight;
-        if (w < 80 || h < 80 || _points.Count == 0) return;
+        if (w < 80 || h < 80 || _points.Count == 0 || Visibility != Visibility.Visible) return;
 
         PlotCanvas.Children.Clear();
         double plotW = w - PadLeft - PadRight;
@@ -112,14 +167,14 @@ public partial class FanCurveEditor : UserControl
                 X2 = PadLeft + plotW,
                 Y1 = y,
                 Y2 = y,
-                Stroke = new SolidColorBrush(Color.FromArgb(24, 210, 220, 240)),
+                Stroke = HorizontalGridBrush,
                 StrokeThickness = 1
             });
 
             var lbl = new TextBlock
             {
                 Text = $"{p}%",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x76, 0x80, 0x94)),
+                Foreground = AxisLabelBrush,
                 FontSize = 10
             };
             Canvas.SetLeft(lbl, 2);
@@ -136,14 +191,14 @@ public partial class FanCurveEditor : UserControl
                 X2 = x,
                 Y1 = PadTop,
                 Y2 = PadTop + plotH,
-                Stroke = new SolidColorBrush(Color.FromArgb(18, 210, 220, 240)),
+                Stroke = VerticalGridBrush,
                 StrokeThickness = 1
             });
 
             var lbl = new TextBlock
             {
                 Text = $"{t}°",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x76, 0x80, 0x94)),
+                Foreground = AxisLabelBrush,
                 FontSize = 10
             };
             Canvas.SetLeft(lbl, x - 9);
@@ -151,21 +206,15 @@ public partial class FanCurveEditor : UserControl
             PlotCanvas.Children.Add(lbl);
         }
 
-        // Live Temperature vertical indicator
-        if (_liveTempC is >= MinTemp and <= MaxTemp)
+        // Live Temperature vertical indicator (updated in-place on telemetry ticks)
+        _liveTempLine = new Line
         {
-            double lx = PadLeft + plotW * ((_liveTempC - MinTemp) / (MaxTemp - MinTemp));
-            PlotCanvas.Children.Add(new Line
-            {
-                X1 = lx,
-                X2 = lx,
-                Y1 = PadTop,
-                Y2 = PadTop + plotH,
-                Stroke = new SolidColorBrush(Color.FromArgb(130, 240, 244, 252)),
-                StrokeThickness = 1.2,
-                StrokeDashArray = [4, 3]
-            });
-        }
+            Stroke = LiveTempBrush,
+            StrokeThickness = 1.2,
+            StrokeDashArray = LiveDashArray
+        };
+        UpdateLiveTempLinePosition();
+        PlotCanvas.Children.Add(_liveTempLine);
 
         var coords = _points.Select(pt => new Point(
             PadLeft + plotW * Math.Clamp((pt.TemperatureC - MinTemp) / (MaxTemp - MinTemp), 0, 1),
@@ -179,13 +228,18 @@ public partial class FanCurveEditor : UserControl
 
         var areaGeo = new PathGeometry();
         areaGeo.Figures.Add(areaFig);
+        areaGeo.Freeze();
+
+        var areaBrush = new LinearGradientBrush(
+            Color.FromArgb(92, AccentColor.R, AccentColor.G, AccentColor.B),
+            Color.FromArgb(0, AccentColor.R, AccentColor.G, AccentColor.B),
+            90);
+        areaBrush.Freeze();
+
         PlotCanvas.Children.Add(new Path
         {
             Data = areaGeo,
-            Fill = new LinearGradientBrush(
-                Color.FromArgb(92, AccentColor.R, AccentColor.G, AccentColor.B),
-                Color.FromArgb(0, AccentColor.R, AccentColor.G, AccentColor.B),
-                90)
+            Fill = areaBrush
         });
 
         // Glowing line
@@ -193,19 +247,24 @@ public partial class FanCurveEditor : UserControl
         for (int i = 1; i < coords.Count; i++) lineFig.Segments.Add(new LineSegment(coords[i], true));
         var lineGeo = new PathGeometry();
         lineGeo.Figures.Add(lineFig);
+        lineGeo.Freeze();
+
+        var accentBrush = CreateFrozenBrush(AccentColor);
+        var glowEffect = new DropShadowEffect
+        {
+            Color = AccentColor,
+            BlurRadius = 10,
+            ShadowDepth = 0,
+            Opacity = 0.85
+        };
+        glowEffect.Freeze();
 
         PlotCanvas.Children.Add(new Path
         {
             Data = lineGeo,
-            Stroke = new SolidColorBrush(AccentColor),
+            Stroke = accentBrush,
             StrokeThickness = 2.6,
-            Effect = new DropShadowEffect
-            {
-                Color = AccentColor,
-                BlurRadius = 10,
-                ShadowDepth = 0,
-                Opacity = 0.85
-            }
+            Effect = glowEffect
         });
 
         // Draggable control nodes
@@ -216,8 +275,8 @@ public partial class FanCurveEditor : UserControl
             {
                 Width = 12,
                 Height = 12,
-                Fill = new SolidColorBrush(Color.FromRgb(0xF1, 0xF5, 0xF9)),
-                Stroke = new SolidColorBrush(AccentColor),
+                Fill = NodeFillBrush,
+                Stroke = accentBrush,
                 StrokeThickness = 2.4,
                 Cursor = Cursors.Hand
             };
@@ -234,5 +293,19 @@ public partial class FanCurveEditor : UserControl
             Canvas.SetTop(node, coords[i].Y - 6);
             PlotCanvas.Children.Add(node);
         }
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static DoubleCollection CreateFrozenDashArray()
+    {
+        var dashes = new DoubleCollection([4, 3]);
+        dashes.Freeze();
+        return dashes;
     }
 }

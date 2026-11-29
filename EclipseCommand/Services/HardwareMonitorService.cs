@@ -1,4 +1,5 @@
 using System.Management;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using EclipseCommand.Models;
 using LibreHardwareMonitor.Hardware;
@@ -7,7 +8,7 @@ namespace EclipseCommand.Services;
 
 /// <summary>
 /// Polls real-time CPU, GPU, Fan, RAM, Storage, and Battery telemetry via
-/// LibreHardwareMonitorLib + ASUS ATKACPI fan sensors + Windows WMI/PowerStatus.
+/// LibreHardwareMonitorLib + ASUS ATKACPI fan sensors + Windows Win32/PowerStatus.
 /// </summary>
 public sealed class HardwareMonitorService : IDisposable
 {
@@ -21,6 +22,8 @@ public sealed class HardwareMonitorService : IDisposable
     private bool _isEcoModeActive;
     private int _wakeProbeAttempts;
     private DateTime _nextNvidiaProbeUtc = DateTime.MinValue;
+    private DateTime _nextStoragePollUtc = DateTime.MinValue;
+    private double _cachedSsdTempC;
 
     public string SystemModelName { get; private set; } = "ASUS TUF Gaming A18";
     public string CpuDisplayName { get; private set; } = "AMD Ryzen Processor";
@@ -59,9 +62,9 @@ public sealed class HardwareMonitorService : IDisposable
     {
         IsCpuEnabled = true,
         IsGpuEnabled = true,
-        IsMemoryEnabled = true,
+        IsMemoryEnabled = false,
         IsStorageEnabled = true,
-        IsBatteryEnabled = true
+        IsBatteryEnabled = false
     };
 
     private void Initialize()
@@ -260,12 +263,33 @@ public sealed class HardwareMonitorService : IDisposable
 
             if (_initialized)
             {
+                DateTime nowUtc = DateTime.UtcNow;
+                bool pollStorage = nowUtc >= _nextStoragePollUtc;
+                if (pollStorage)
+                    _nextStoragePollUtc = nowUtc.AddSeconds(10);
+
                 try
                 {
                     foreach (var hw in _computer.Hardware)
                     {
                         if (hw.HardwareType == HardwareType.GpuNvidia && _isEcoModeActive)
                             continue;
+
+                        if (hw.HardwareType == HardwareType.Storage)
+                        {
+                            if (pollStorage)
+                            {
+                                hw.Update();
+                                ReadStorageSensors(hw, snap);
+                                if (snap.SsdTempC > 0)
+                                    _cachedSsdTempC = snap.SsdTempC;
+                            }
+                            else if (_cachedSsdTempC > 0 && snap.SsdTempC == 0)
+                            {
+                                snap.SsdTempC = _cachedSsdTempC;
+                            }
+                            continue;
+                        }
 
                         hw.Update();
 
@@ -298,15 +322,6 @@ public sealed class HardwareMonitorService : IDisposable
                                 snap.IgpuName = hw.Name;
                                 ReadIntegratedGpuSensors(hw, snap, ref anySensorRead);
                                 break;
-                            case HardwareType.Memory:
-                                ReadMemorySensors(hw, snap);
-                                break;
-                            case HardwareType.Storage:
-                                ReadStorageSensors(hw, snap);
-                                break;
-                            case HardwareType.Battery:
-                                ReadBatterySensors(hw, snap);
-                                break;
                         }
                     }
                 }
@@ -317,6 +332,8 @@ public sealed class HardwareMonitorService : IDisposable
             }
         }
 
+        ReadSystemMemory(snap);
+
         // Poll ACPI fan speeds directly from ASUS EC
         int cpuFan = _acpi.GetFanRpm(isGpu: false);
         int gpuFan = _acpi.GetFanRpm(isGpu: true);
@@ -325,10 +342,10 @@ public sealed class HardwareMonitorService : IDisposable
         if (gpuFan > 0) snap.GpuFanRpm = gpuFan;
         if (midFan > 0) snap.MidFanRpm = midFan;
 
-        // Battery fallback from WinForms SystemInformation
+        // Battery readout from WinForms SystemInformation (no WMI/LHM overhead)
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
         snap.IsAcConnected = power.PowerLineStatus == PowerLineStatus.Online;
-        if (snap.BatteryPercent == 0 && power.BatteryLifePercent <= 1.0f)
+        if (power.BatteryLifePercent <= 1.0f)
             snap.BatteryPercent = (int)Math.Round(power.BatteryLifePercent * 100);
 
         snap.HasLiveSensors = anySensorRead || cpuFan > 0 || gpuFan > 0 || midFan > 0;
@@ -337,7 +354,8 @@ public sealed class HardwareMonitorService : IDisposable
 
     private static void ReadCpuSensors(IHardware hw, HardwareSnapshot snap, ref bool any)
     {
-        var clocks = new List<double>();
+        double clockSum = 0;
+        int clockCount = 0;
         foreach (var s in hw.Sensors)
         {
             if (s.Value is null || !float.IsFinite(s.Value.Value)) continue;
@@ -367,12 +385,13 @@ public sealed class HardwareMonitorService : IDisposable
                      s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase) &&
                      v > 0)
             {
-                clocks.Add(v);
+                clockSum += v;
+                clockCount++;
             }
         }
 
-        if (clocks.Count > 0)
-            snap.CpuClockGhz = Math.Round(clocks.Average() / 1000.0, 2);
+        if (clockCount > 0)
+            snap.CpuClockGhz = Math.Round((clockSum / clockCount) / 1000.0, 2);
     }
 
     private static void ReadDiscreteGpuSensors(IHardware hw, HardwareSnapshot snap, ref bool any)
@@ -453,24 +472,17 @@ public sealed class HardwareMonitorService : IDisposable
         return (tempC, watts, clockMhz, loadPercent, vramUsed, vramTotal, fanRpm);
     }
 
-    private static void ReadMemorySensors(IHardware hw, HardwareSnapshot snap)
+    private static void ReadSystemMemory(HardwareSnapshot snap)
     {
-        double used = 0;
-        double avail = 0;
-        foreach (var s in hw.Sensors)
-        {
-            if (s.Value is null || !float.IsFinite(s.Value.Value) || s.SensorType != SensorType.Data) continue;
-            if (s.Name.Equals("Memory Used", StringComparison.OrdinalIgnoreCase))
-                used = s.Value.Value;
-            else if (s.Name.Equals("Memory Available", StringComparison.OrdinalIgnoreCase))
-                avail = s.Value.Value;
-        }
+        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        if (!GlobalMemoryStatusEx(ref mem) || mem.ullTotalPhys == 0)
+            return;
 
-        if (used + avail > 0)
-        {
-            snap.RamUsedGb = Math.Round(used, 1);
-            snap.RamTotalGb = Math.Round(used + avail, 1);
-        }
+        const double bytesPerGb = 1024.0 * 1024.0 * 1024.0;
+        double totalGb = mem.ullTotalPhys / bytesPerGb;
+        double usedGb = (mem.ullTotalPhys - mem.ullAvailPhys) / bytesPerGb;
+        snap.RamUsedGb = Math.Round(usedGb, 1);
+        snap.RamTotalGb = Math.Round(totalGb, 1);
     }
 
     private static void ReadStorageSensors(IHardware hw, HardwareSnapshot snap)
@@ -483,16 +495,22 @@ public sealed class HardwareMonitorService : IDisposable
         }
     }
 
-    private static void ReadBatterySensors(IHardware hw, HardwareSnapshot snap)
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEMORYSTATUSEX
     {
-        foreach (var s in hw.Sensors)
-        {
-            if (s.Value is null || !float.IsFinite(s.Value.Value)) continue;
-            if (s.SensorType == SensorType.Level)
-                snap.BatteryPercent = (int)Math.Round(s.Value.Value);
-            else if (s.SensorType == SensorType.Power)
-                snap.BatteryRateWatts = Math.Round(s.Value.Value, 1);
-        }
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
     }
 
     public void Dispose()

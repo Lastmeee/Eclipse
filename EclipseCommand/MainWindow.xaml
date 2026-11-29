@@ -309,8 +309,11 @@
 
     <!-- Outer Padding for Dynamic Window Underglow -->
     <Grid x:Name="RootShellGrid" Margin="14">
-        <!-- Dynamic Window Underglow Halo -->
+        <!-- Dynamic Window Underglow Halo (cached as GPU bitmap so telemetry updates never re-blur full shell) -->
         <Border CornerRadius="16" Background="#0C0E13" IsHitTestVisible="False">
+            <Border.CacheMode>
+                <BitmapCache />
+            </Border.CacheMode>
             <Border.Effect>
                 <DropShadowEffect Color="{Binding WindowUnderglowColor}"
                                   BlurRadius="30"

@@ -23,6 +23,13 @@ public partial class MainWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize);
+
     public MainWindow() : this(startMinimized: false)
     {
     }
@@ -50,6 +57,7 @@ public partial class MainWindow : Window
 
         Loaded += OnWindowLoaded;
         StateChanged += OnWindowStateChanged;
+        IsVisibleChanged += (_, _) => SyncUiVisibility();
 
         if (System.Windows.Application.Current is not null)
             System.Windows.Application.Current.SessionEnding += OnSessionEnding;
@@ -60,6 +68,7 @@ public partial class MainWindow : Window
         if (startMinimized)
         {
             ShowActivated = false;
+            _viewModel.SetUiVisibility(false);
         }
     }
 
@@ -194,6 +203,8 @@ public partial class MainWindow : Window
             RootShellGrid.Margin = new Thickness(14);
             MainSurfaceBorder.CornerRadius = new CornerRadius(16);
         }
+
+        SyncUiVisibility();
     }
 
     private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e)
@@ -207,10 +218,30 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Hide();
+            TrimWorkingSetWhenHidden();
             return;
         }
 
         base.OnClosing(e);
+    }
+
+    private void SyncUiVisibility()
+    {
+        bool anyVisible = (IsVisible && WindowState != WindowState.Minimized) || (_trayMenuWindow?.IsVisible == true);
+        _viewModel.SetUiVisibility(anyVisible);
+    }
+
+    private static void TrimWorkingSetWhenHidden()
+    {
+        try
+        {
+            GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
+            SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
+        }
+        catch
+        {
+            // Ignore working set trim restrictions
+        }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -242,7 +273,7 @@ public partial class MainWindow : Window
             Int32Rect.Empty,
             System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
 
-        _trayMenuWindow = new TrayMenuWindow(_viewModel, RestoreFromTray, ExitApplication);
+        _trayMenuWindow = new TrayMenuWindow(_viewModel, RestoreFromTray, ExitApplication, _ => SyncUiVisibility());
 
         _trayIcon = new Forms.NotifyIcon
         {
