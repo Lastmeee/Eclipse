@@ -1,0 +1,656 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EclipseLinux.Controls"
+        xmlns:models="clr-namespace:EclipseLinux.Models"
+        xmlns:vm="clr-namespace:EclipseLinux.ViewModels"
+        x:Class="EclipseLinux.MainWindow"
+        Title="Eclipse — Linux Hardware Command"
+        Width="1220"
+        Height="800"
+        MinWidth="1000"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgObsidianBrush}"
+        Foreground="{DynamicResource LunarWhiteBrush}">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Top Navigation Header -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource BgCardBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- Brand & Hardware Badge -->
+                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="10"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1.2">
+                        <Image Source="avares://Eclipse/Assets/eclipse.png" Width="22" Height="22" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="ECLIPSE" FontSize="17" FontWeight="Bold" LetterSpacing="2.2"
+                                       Foreground="{DynamicResource LunarWhiteBrush}" />
+                            <Border CornerRadius="6" Padding="7,2" Background="{DynamicResource AccentSoftBrush}">
+                                <TextBlock Text="LINUX" FontSize="10" FontWeight="Bold"
+                                           Foreground="{DynamicResource LunarWhiteBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SystemModelName}" FontSize="11.5"
+                                   Foreground="{DynamicResource LunarMutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Tab Switcher -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Button Classes="navbtn" Classes.active="{Binding IsOverviewTab}"
+                            Content="Overview"
+                            Command="{Binding SelectTabCommand}" CommandParameter="Overview" />
+                    <Button Classes="navbtn" Classes.active="{Binding IsFansTab}"
+                            Content="Fans &amp; Curves"
+                            Command="{Binding SelectTabCommand}" CommandParameter="Fans" />
+                    <Button Classes="navbtn" Classes.active="{Binding IsAuraTab}"
+                            Content="Aura &amp; Themes"
+                            Command="{Binding SelectTabCommand}" CommandParameter="Aura" />
+                    <Button Classes="navbtn" Classes.active="{Binding IsScenariosTab}"
+                            Content="Scenarios"
+                            Command="{Binding SelectTabCommand}" CommandParameter="Scenarios" />
+                    <Button Classes="navbtn" Classes.active="{Binding IsSystemTab}"
+                            Content="System &amp; Logs"
+                            Command="{Binding SelectTabCommand}" CommandParameter="System" />
+                </StackPanel>
+
+                <!-- asusd Connection Badge -->
+                <Border Grid.Column="2" CornerRadius="9" Padding="11,6"
+                        Background="{DynamicResource BgInsetBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                 Fill="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="{Binding AsusStatusText}" FontSize="12"
+                                   Foreground="{DynamicResource LunarWhiteBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Content Area -->
+        <ScrollViewer Grid.Row="1" Padding="20">
+            <Grid>
+                <!-- TAB 1: OVERVIEW -->
+                <StackPanel IsVisible="{Binding IsOverviewTab}" Spacing="16">
+                    <!-- Telemetry Rings -->
+                    <Grid ColumnDefinitions="*,16,*,16,*">
+                        <Border Grid.Column="0" Classes="card">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <controls:TelemetryRing Title="dGPU"
+                                                        PrimaryValue="{Binding GpuTempText}"
+                                                        SecondaryValue="{Binding GpuWattsText}"
+                                                        DetailValue="{Binding GpuDetailText}"
+                                                        Progress="{Binding GpuRingProgress}"
+                                                        AccentColor="{Binding AccentColor}" />
+                                <TextBlock Text="{Binding GpuName}" FontSize="11.5"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource LunarMutedBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Classes="card">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <controls:TelemetryRing Title="iGPU"
+                                                        PrimaryValue="{Binding IgpuTempText}"
+                                                        SecondaryValue="{Binding IgpuWattsText}"
+                                                        DetailValue="{Binding IgpuDetailText}"
+                                                        Progress="{Binding IgpuRingProgress}"
+                                                        AccentColor="#94A3B8" />
+                                <TextBlock Text="{Binding IgpuName}" FontSize="11.5"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource LunarMutedBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Classes="card">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <controls:TelemetryRing Title="CPU"
+                                                        PrimaryValue="{Binding CpuTempText}"
+                                                        SecondaryValue="{Binding CpuWattsText}"
+                                                        DetailValue="{Binding CpuDetailText}"
+                                                        Progress="{Binding CpuRingProgress}"
+                                                        AccentColor="{Binding AccentColor}" />
+                                <TextBlock Text="{Binding CpuName}" FontSize="11.5" MaxWidth="280"
+                                           TextTrimming="CharacterEllipsis"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource LunarMutedBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Controls Row -->
+                    <Grid ColumnDefinitions="*,16,*,16,*">
+                        <!-- Performance Profile -->
+                        <Border Grid.Column="0" Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="section-title" Text="PERFORMANCE PROFILE" />
+                                <Grid ColumnDefinitions="*,8,*,8,*">
+                                    <Button Grid.Column="0" Classes="pill" Classes.active="{Binding IsSilentMode}"
+                                            Content="Silent"
+                                            Command="{Binding SetPerformanceModeCommand}"
+                                            CommandParameter="{x:Static models:PerformanceMode.Silent}" />
+                                    <Button Grid.Column="2" Classes="pill" Classes.active="{Binding IsBalancedMode}"
+                                            Content="Balanced"
+                                            Command="{Binding SetPerformanceModeCommand}"
+                                            CommandParameter="{x:Static models:PerformanceMode.Balanced}" />
+                                    <Button Grid.Column="4" Classes="pill" Classes.active="{Binding IsTurboMode}"
+                                            Content="Turbo"
+                                            Command="{Binding SetPerformanceModeCommand}"
+                                            CommandParameter="{x:Static models:PerformanceMode.Turbo}" />
+                                </Grid>
+                                <TextBlock Text="Switches asusd platform profile (Quiet / Balanced / Performance)."
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- GPU Mode -->
+                        <Border Grid.Column="2" Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="section-title" Text="GPU MODE (ASUS ARMOURY)" />
+                                <Grid ColumnDefinitions="*,6,*,6,*,6,*">
+                                    <Button Grid.Column="0" Classes="pill" Padding="6,8" Classes.active="{Binding IsEcoGpuMode}"
+                                            IsEnabled="{Binding SupportsEco}"
+                                            Content="Eco"
+                                            Command="{Binding SetGpuModeCommand}"
+                                            CommandParameter="{x:Static models:GpuMode.Eco}" />
+                                    <Button Grid.Column="2" Classes="pill" Padding="6,8" Classes.active="{Binding IsStandardGpuMode}"
+                                            Content="Standard"
+                                            Command="{Binding SetGpuModeCommand}"
+                                            CommandParameter="{x:Static models:GpuMode.Standard}" />
+                                    <Button Grid.Column="4" Classes="pill" Padding="6,8" Classes.active="{Binding IsOptimizedGpuMode}"
+                                            IsEnabled="{Binding SupportsEco}"
+                                            Content="Optimized"
+                                            Command="{Binding SetGpuModeCommand}"
+                                            CommandParameter="{x:Static models:GpuMode.Optimized}" />
+                                    <Button Grid.Column="6" Classes="pill" Padding="6,8" Classes.active="{Binding IsUltimateGpuMode}"
+                                            IsEnabled="{Binding SupportsMux}"
+                                            Content="Ultimate"
+                                            Command="{Binding SetGpuModeCommand}"
+                                            CommandParameter="{x:Static models:GpuMode.Ultimate}" />
+                                </Grid>
+                                <TextBlock Text="Optimized auto-switches Eco on battery and Standard on AC power."
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Display & Battery -->
+                        <Border Grid.Column="4" Classes="card">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="section-title" Text="DISPLAY &amp; BATTERY" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayLabel}" FontSize="11"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                    <ItemsControl ItemsSource="{Binding RefreshRateOptions}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:RefreshRateOption">
+                                                <Button Classes="pill" Classes.active="{Binding IsActive}"
+                                                        Content="{Binding Label}"
+                                                        Command="{Binding $parent[Window].DataContext.SetRefreshRateCommand}"
+                                                        CommandParameter="{Binding Hz}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Button Grid.Column="2" Classes="pill"
+                                            Classes.active="{Binding PanelOverdriveEnabled}"
+                                            IsEnabled="{Binding SupportsPanelOverdrive}"
+                                            Content="Overdrive"
+                                            Command="{Binding TogglePanelOverdriveCommand}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,10,*,10,Auto">
+                                    <TextBlock Text="Charge Limit" FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <Slider Grid.Column="2" Minimum="40" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                            Value="{Binding BatteryChargeLimit}" />
+                                    <Button Grid.Column="4" Classes="primary" Padding="12,6"
+                                            Content="{Binding BatteryChargeLimit, StringFormat='{}{0}%'}"
+                                            Command="{Binding ApplyBatteryLimitCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Thermal Chart + Hardware Strips -->
+                    <Grid ColumnDefinitions="2*,16,*">
+                        <Border Grid.Column="0" Classes="card" Height="210">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="section-title" Text="LIVE THERMAL CURVE (CPU / GPU)" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" />
+                                            <TextBlock Text="CPU" FontSize="11.5" Foreground="{DynamicResource LunarMutedBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Ellipse Width="8" Height="8" Fill="#EBF0FA" />
+                                            <TextBlock Text="GPU" FontSize="11.5" Foreground="{DynamicResource LunarMutedBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <controls:ThermalChart x:Name="ThermalChartControl" Grid.Row="1" Margin="0,8,0,0"
+                                                       CpuAccentColor="{Binding AccentColor}"
+                                                       GpuAccentColor="{Binding ChartGpuColor}" />
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="section-title" Text="SYSTEM SENSORS" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="CPU Fan" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CpuFanRpmText}" FontWeight="SemiBold" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="GPU Fan" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GpuFanRpmText}" FontWeight="SemiBold" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Memory (RAM)" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding RamUsageText}" FontWeight="SemiBold" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="NVMe SSD Temp" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding SsdTempText}" FontWeight="SemiBold" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Battery / Power" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding BatteryStatusText}" FontWeight="SemiBold" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <!-- TAB 2: FANS & CURVES -->
+                <StackPanel IsVisible="{Binding IsFansTab}" Spacing="16">
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Classes="section-title" Text="CUSTOM 8-POINT FAN CURVES (ASUSD)" />
+                                <TextBlock Text="{Binding ActiveCurveStatusText}" FontSize="12.5"
+                                           Foreground="{DynamicResource LunarWhiteBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Button Classes="pill" Content="Quiet"
+                                        Command="{Binding ApplyFanPresetCommand}" CommandParameter="Quiet" />
+                                <Button Classes="pill" Content="Default"
+                                        Command="{Binding ApplyFanPresetCommand}" CommandParameter="Default" />
+                                <Button Classes="pill" Content="MaxCool"
+                                        Command="{Binding ApplyFanPresetCommand}" CommandParameter="MaxCool" />
+                                <Button Classes="pill" Content="Reset Firmware"
+                                        Command="{Binding ResetFanCurvesCommand}" />
+                                <Button Classes="primary" Content="Apply Curves"
+                                        Command="{Binding ApplyFanCurvesCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,16,*">
+                        <Border Grid.Column="0" Classes="card" Height="440">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <Grid ColumnDefinitions="*,Auto,8,Auto" Margin="0,0,0,10">
+                                    <TextBlock Classes="section-title" Text="CPU FAN CURVE" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CpuFanRpmText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="3" Classes="pill" Padding="10,4" Classes.active="{Binding CpuCurveEnabled}"
+                                            Content="Custom" Command="{Binding ToggleCpuCurveCommand}" />
+                                </Grid>
+                                <controls:FanCurveEditor x:Name="CpuFanEditor" Grid.Row="1"
+                                                         AccentColor="{Binding AccentColor}" />
+                                <TextBlock Grid.Row="2" Margin="0,10,0,0" Text="{Binding CpuCurveSummaryText}"
+                                           FontSize="11" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Classes="card" Height="440">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <Grid ColumnDefinitions="*,Auto,8,Auto" Margin="0,0,0,10">
+                                    <TextBlock Classes="section-title" Text="GPU FAN CURVE" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GpuFanRpmText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="3" Classes="pill" Padding="10,4" Classes.active="{Binding GpuCurveEnabled}"
+                                            Content="Custom" Command="{Binding ToggleGpuCurveCommand}" />
+                                </Grid>
+                                <controls:FanCurveEditor x:Name="GpuFanEditor" Grid.Row="1"
+                                                         AccentColor="{Binding AccentColor}" />
+                                <TextBlock Grid.Row="2" Margin="0,10,0,0" Text="{Binding GpuCurveSummaryText}"
+                                           FontSize="11" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <!-- TAB 3: AURA & THEMES -->
+                <Grid IsVisible="{Binding IsAuraTab}" ColumnDefinitions="*,16,*">
+                    <!-- Aura Keyboard Lighting -->
+                    <Border Grid.Column="0" Classes="card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="section-title" Text="KEYBOARD AURA RGB (ASUSCTL)" />
+
+                            <!-- Live TUF 100-key animated keyboard preview -->
+                            <controls:TufKeyboardControl x:Name="TufKeyboardPreview"
+                                                         HorizontalAlignment="Center" />
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Effect Mode" FontSize="12" Foreground="{DynamicResource LunarMutedBrush}" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button Classes="pill" Margin="0,0,8,6" Classes.active="{Binding IsAuraStatic}"
+                                            Content="Static" Command="{Binding SelectAuraModeCommand}"
+                                            CommandParameter="{x:Static models:AuraEffectMode.Static}" />
+                                    <Button Classes="pill" Margin="0,0,8,6" Classes.active="{Binding IsAuraBreathing}"
+                                            Content="Breathing" Command="{Binding SelectAuraModeCommand}"
+                                            CommandParameter="{x:Static models:AuraEffectMode.Breathing}" />
+                                    <Button Classes="pill" Margin="0,0,8,6" Classes.active="{Binding IsAuraCycle}"
+                                            Content="ColorCycle" Command="{Binding SelectAuraModeCommand}"
+                                            CommandParameter="{x:Static models:AuraEffectMode.ColorCycle}" />
+                                    <Button Classes="pill" Margin="0,0,8,6" Classes.active="{Binding IsAuraPulse}"
+                                            Content="Pulse" Command="{Binding SelectAuraModeCommand}"
+                                            CommandParameter="{x:Static models:AuraEffectMode.Pulse}" />
+                                    <Button Classes="pill" Margin="0,0,8,6" Classes.active="{Binding IsAuraThermal}"
+                                            Content="ThermalReactive" Command="{Binding SelectAuraModeCommand}"
+                                            CommandParameter="{x:Static models:AuraEffectMode.ThermalReactive}" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto,8,92,6,Auto">
+                                    <TextBlock Text="RGB Color &amp; HEX" FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <Border Grid.Column="1" Width="22" Height="22" CornerRadius="5"
+                                            BorderBrush="{DynamicResource BorderControlBrush}" BorderThickness="1">
+                                        <Border.Background>
+                                            <SolidColorBrush Color="{Binding AuraPreviewColor}" />
+                                        </Border.Background>
+                                    </Border>
+                                    <TextBox Grid.Column="3" Text="{Binding AuraHexInput}" FontSize="12" Padding="8,4" />
+                                    <Button Grid.Column="5" Classes="pill" Padding="10,4" Content="Set"
+                                            Command="{Binding ApplyAuraHexCommand}" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="24,*,40">
+                                    <TextBlock Text="R" VerticalAlignment="Center" Foreground="#F87171" />
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="255" Value="{Binding AuraRed}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AuraRed}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid ColumnDefinitions="24,*,40">
+                                    <TextBlock Text="G" VerticalAlignment="Center" Foreground="#4ADE80" />
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="255" Value="{Binding AuraGreen}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AuraGreen}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid ColumnDefinitions="24,*,40">
+                                    <TextBlock Text="B" VerticalAlignment="Center" Foreground="#60A5FA" />
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="255" Value="{Binding AuraBlue}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AuraBlue}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="pill" Content="Crimson" Command="{Binding SetAuraColorPresetCommand}" CommandParameter="#F20D2F" />
+                                    <Button Classes="pill" Content="Ice Blue" Command="{Binding SetAuraColorPresetCommand}" CommandParameter="#38BDF8" />
+                                    <Button Classes="pill" Content="Emerald" Command="{Binding SetAuraColorPresetCommand}" CommandParameter="#10B981" />
+                                    <Button Classes="pill" Content="Lunar" Command="{Binding SetAuraColorPresetCommand}" CommandParameter="#DCE6F5" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,14,*">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Text="Speed" FontSize="12" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <Grid ColumnDefinitions="*,6,*,6,*">
+                                        <Button Grid.Column="0" Classes="pill" Classes.active="{Binding IsSpeedSlow}" Content="Slow"
+                                                Command="{Binding SelectAuraSpeedCommand}" CommandParameter="{x:Static models:AuraSpeed.Slow}" />
+                                        <Button Grid.Column="2" Classes="pill" Classes.active="{Binding IsSpeedMedium}" Content="Med"
+                                                Command="{Binding SelectAuraSpeedCommand}" CommandParameter="{x:Static models:AuraSpeed.Medium}" />
+                                        <Button Grid.Column="4" Classes="pill" Classes.active="{Binding IsSpeedFast}" Content="Fast"
+                                                Command="{Binding SelectAuraSpeedCommand}" CommandParameter="{x:Static models:AuraSpeed.Fast}" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Spacing="6">
+                                    <TextBlock Text="{Binding AuraBrightness, StringFormat='Brightness: {0}/3'}" FontSize="12"
+                                               Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <Slider Minimum="0" Maximum="3" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Value="{Binding AuraBrightness}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,8,Auto">
+                                <Button Classes="primary" Content="Apply Keyboard Lighting"
+                                        Command="{Binding ApplyAuraCommand}" />
+                                <Button Grid.Column="2" Classes="pill" Content="Apply Power States"
+                                        Command="{Binding ApplyAuraPowerCommand}" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <CheckBox Content="Boot" IsChecked="{Binding AuraBootEffect}" />
+                                <CheckBox Content="Awake" IsChecked="{Binding AuraAwakeEffect}" />
+                                <CheckBox Content="Sleep" IsChecked="{Binding AuraSleepEffect}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Eclipse Theme & Palette Customization -->
+                    <Border Grid.Column="2" Classes="card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="section-title" Text="ECLIPSE THEMES &amp; TWO-COLOR PALETTE" />
+                            <TextBlock Text="Syncs UI accent with keyboard Aura, or customize Surface + Accent colors."
+                                       FontSize="12" Foreground="{DynamicResource TextDimBrush}" />
+
+                            <Grid ColumnDefinitions="*,8,*,8,*">
+                                <Button Grid.Column="0" Classes="pill" Classes.active="{Binding IsBloodMoonTheme}"
+                                        Content="Blood Moon"
+                                        Command="{Binding SelectThemePresetCommand}"
+                                        CommandParameter="{x:Static models:ThemePresetId.BloodMoon}" />
+                                <Button Grid.Column="2" Classes="pill" Classes.active="{Binding IsSumiMistTheme}"
+                                        Content="Sumi-e Mist"
+                                        Command="{Binding SelectThemePresetCommand}"
+                                        CommandParameter="{x:Static models:ThemePresetId.SumiMist}" />
+                                <Button Grid.Column="4" Classes="pill" Classes.active="{Binding IsCrimsonFieldTheme}"
+                                        Content="Crimson Field"
+                                        Command="{Binding SelectThemePresetCommand}"
+                                        CommandParameter="{x:Static models:ThemePresetId.CrimsonField}" />
+                            </Grid>
+
+                            <TextBlock Classes="section-title" Text="PALETTE PRESETS" Margin="0,4,0,0" />
+                            <ItemsControl ItemsSource="{x:Static vm:MainViewModel.PalettePresets}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:UiPalettePreset">
+                                        <Button Classes="pill" Margin="0,0,8,8" Padding="12,10" Width="170"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{Binding $parent[Window].DataContext.ApplyPalettePresetCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11"
+                                                           Foreground="{DynamicResource TextDimBrush}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Classes="section-title" Text="CUSTOM SURFACE &amp; ACCENT HEX" Margin="0,4,0,0" />
+                            <Grid ColumnDefinitions="*,10,*,10,Auto">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="Surface HEX" FontSize="11.5" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBox Text="{Binding CustomPrimaryHex}" FontSize="12.5" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="Accent HEX" FontSize="11.5" Foreground="{DynamicResource LunarMutedBrush}" />
+                                    <TextBox Text="{Binding CustomAccentHex}" FontSize="12.5" />
+                                </StackPanel>
+                                <Button Grid.Column="4" Classes="primary" VerticalAlignment="Bottom"
+                                        Content="Apply Palette"
+                                        Command="{Binding ApplyCustomPaletteCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- TAB 4: SCENARIOS -->
+                <StackPanel IsVisible="{Binding IsScenariosTab}" Spacing="16">
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Classes="section-title" Text="PROCESS AUTOMATION SCENARIOS (/PROC SCANNER)" />
+                                <TextBlock Text="{Binding ActiveScenarioBanner}" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource LunarWhiteBrush}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11.5"
+                                       Text="Supports Linux binaries (dota2, cs2) &amp; Wine/Proton (.exe)"
+                                       Foreground="{DynamicResource TextDimBrush}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Add Scenario Rule -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="section-title" Text="ADD SCENARIO RULE" />
+                            <Grid ColumnDefinitions="*,10,*,10,Auto,10,Auto,10,90,10,Auto">
+                                <TextBox Grid.Column="0" Watermark="Rule Name (e.g. Dota 2)" Text="{Binding NewScenarioName}" />
+                                <TextBox Grid.Column="2" Watermark="Process (e.g. dota2 or Cyberpunk2077)" Text="{Binding NewScenarioProcess}" />
+                                <ComboBox Grid.Column="4" Width="120"
+                                          ItemsSource="{x:Static vm:MainViewModel.AllPerformanceModes}"
+                                          SelectedItem="{Binding NewScenarioMode}" />
+                                <ComboBox Grid.Column="6" Width="135"
+                                          ItemsSource="{x:Static vm:MainViewModel.AllThemePresetIds}"
+                                          SelectedItem="{Binding NewScenarioTheme}" />
+                                <TextBox Grid.Column="8" Watermark="Hz (opt)" Text="{Binding NewScenarioRefreshRateText}" />
+                                <Button Grid.Column="10" Classes="primary" Content="Add Rule"
+                                        Command="{Binding AddScenarioCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Scenario List -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="section-title" Text="CONFIGURED SCENARIOS" />
+                            <ItemsControl ItemsSource="{Binding Scenarios}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ScenarioRule">
+                                        <Border Background="{DynamicResource BgInsetBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1" CornerRadius="10"
+                                                Padding="14,10" Margin="0,0,0,8">
+                                            <Grid ColumnDefinitions="Auto,12,*,12,Auto">
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsEnabled}"
+                                                          Command="{Binding $parent[Window].DataContext.ToggleScenarioCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="{Binding Summary}" FontSize="11.5"
+                                                               Foreground="{DynamicResource LunarMutedBrush}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="4" Classes="pill" Padding="12,6" Content="Delete"
+                                                        Command="{Binding $parent[Window].DataContext.RemoveScenarioCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- TAB 5: SYSTEM & LOGS -->
+                <StackPanel IsVisible="{Binding IsSystemTab}" Spacing="16">
+                    <Border Classes="card">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,12,Auto">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="section-title" Text="LINUX INTEGRATION &amp; AUTOMATION" />
+                                    <TextBlock Text="{Binding ConfigPathText, StringFormat='Config: {0}'}"
+                                               FontSize="12" Foreground="{DynamicResource LunarMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Classes="pill" Content="Export diagnostics.txt"
+                                            Command="{Binding ExportDiagnosticsCommand}" />
+                                    <Button Classes="pill" Content="Re-probe Hardware"
+                                            Command="{Binding RefreshHardwareCommand}" />
+                                    <Button Classes="pill" Content="Clear Logs"
+                                            Command="{Binding ClearLogsCommand}" />
+                                    <Button Classes="primary" Content="Quit Eclipse"
+                                            Command="{Binding QuitAppCommand}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Orientation="Horizontal">
+                                <Button Classes="pill" Margin="0,0,8,8" Classes.active="{Binding AutostartEnabled}"
+                                        Content="XDG Autostart (--minimized)"
+                                        Command="{Binding ToggleAutostartCommand}" />
+                                <Button Classes="pill" Margin="0,0,8,8" Classes.active="{Binding MinimizeToTrayOnClose}"
+                                        Content="Minimize to Tray on Close"
+                                        Command="{Binding ToggleMinimizeToTrayCommand}" />
+                                <Button Classes="pill" Margin="0,0,8,8" Classes.active="{Binding AutoRefreshSwitch}"
+                                        Content="Auto 60/144Hz (AC / Battery)"
+                                        Command="{Binding ToggleAutoRefreshSwitchCommand}" />
+                                <Button Classes="pill" Margin="0,0,8,8" Classes.active="{Binding AutoAcBatteryScenario}"
+                                        Content="Auto Balanced / Silent (AC / Bat)"
+                                        Command="{Binding ToggleAutoAcBatteryScenarioCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card" Height="390">
+                        <Grid RowDefinitions="Auto,*">
+                            <TextBlock Classes="section-title" Text="HARDWARE &amp; ASUSD LOG" Margin="0,0,0,10" />
+                            <ListBox Grid.Row="1" ItemsSource="{Binding Logs}"
+                                     Background="{DynamicResource BgInsetBrush}"
+                                     BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                                     CornerRadius="8" Padding="6">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontFamily="monospace" FontSize="12"
+                                                   Foreground="{DynamicResource LunarMutedBrush}" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource BgCardBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="18,8">
+            <Grid ColumnDefinitions="*,Auto,16,Auto">
+                <TextBlock Text="Eclipse Linux • Avalonia UI 11 + asusd + hwmon + nvidia-smi + KDE Tray"
+                           FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding ActiveScenarioBanner}"
+                           FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" />
+                <TextBlock Grid.Column="3" Text="{Binding SelectedRefreshRate, StringFormat='Display: {0} Hz'}"
+                           FontSize="11.5" Foreground="{DynamicResource LunarMutedBrush}" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

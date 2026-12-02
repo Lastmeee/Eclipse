@@ -1,0 +1,100 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EclipseLinux.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <SolidColorBrush x:Key="BgObsidianBrush" Color="#0C0E13" />
+        <SolidColorBrush x:Key="BgCardBrush" Color="#12151C" />
+        <SolidColorBrush x:Key="BgCardElevatedBrush" Color="#171B24" />
+        <SolidColorBrush x:Key="BgInsetBrush" Color="#10131A" />
+        <SolidColorBrush x:Key="BgControlBrush" Color="#1A1E28" />
+        <SolidColorBrush x:Key="BgControlHoverBrush" Color="#242937" />
+        <SolidColorBrush x:Key="BorderSubtleBrush" Color="#262B38" />
+        <SolidColorBrush x:Key="BorderControlBrush" Color="#2D3446" />
+        <SolidColorBrush x:Key="LunarWhiteBrush" Color="#EEF2F9" />
+        <SolidColorBrush x:Key="LunarMutedBrush" Color="#949CAD" />
+        <SolidColorBrush x:Key="TextDimBrush" Color="#7E889D" />
+
+        <SolidColorBrush x:Key="AccentBrush" Color="#F20D2F" />
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#4AF20D2F" />
+        <SolidColorBrush x:Key="AccentBorderBrush" Color="#FF3B54" />
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource BgCardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+
+        <Style Selector="TextBlock.section-title">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarMutedBrush}" />
+            <Setter Property="LetterSpacing" Value="1.2" />
+        </Style>
+
+        <Style Selector="Button.navbtn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarMutedBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.navbtn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BgControlBrush}" />
+            <Setter Property="TextBlock.Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+        </Style>
+        <Style Selector="Button.navbtn.active">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+        </Style>
+
+        <Style Selector="Button.pill">
+            <Setter Property="Background" Value="{DynamicResource BgControlBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarMutedBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderControlBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.pill:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BgControlHoverBrush}" />
+            <Setter Property="TextBlock.Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+        </Style>
+        <Style Selector="Button.pill.active">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource LunarWhiteBrush}" />
+        </Style>
+
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="16,9" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#FF2442" />
+        </Style>
+    </Application.Styles>
+</Application>
