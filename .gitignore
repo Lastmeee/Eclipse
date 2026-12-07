@@ -63,3 +63,8 @@ Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
 *.lnk
+
+# Python (EclipseLinux)
+__pycache__/
+*.py[cod]
+.pytest_cache/

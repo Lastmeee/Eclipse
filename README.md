@@ -1,12 +1,13 @@
 # Eclipse
 
-Лёгкий open-source центр управления для игровых ноутбуков **ASUS TUF и ROG** под Windows — написан на **.NET 9** и **WPF** для прямого взаимодействия с прошивкой через `\\.\ATKACPI` и USB HID Aura без тяжёлых фоновых служб.
+Лёгкий open-source центр управления для игровых ноутбуков **ASUS TUF и ROG** под **Windows** (.NET 9 + WPF) и **Linux** (нативный порт `EclipseLinux` на GTK 4 + Libadwaita + `asusd`).
 
 [![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
-### Скачать готовую сборку (`Release v1.1.1`)
-- **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
-- **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл (работает на любой Windows 10/11 без установки .NET).
+### Скачать готовую сборку (`Release v2.0.0`)
+- **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск для Windows (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
+- **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл для Windows (работает без установки .NET).
+- **[`Eclipse-Linux.tar.gz`](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Linux.tar.gz)** — нативная версия для Linux (`EclipseLinux`).
 
 ---
 
@@ -145,6 +146,31 @@ dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-s
 ```
 
 Готовый файл появится по пути `Release\Eclipse.exe`.
+
+---
+
+## Поддержка Linux (`EclipseLinux`)
+
+В версии **v2.0.0** добавлен нативный порт **EclipseLinux** на Python 3 + **GTK 4** + **Libadwaita** + **Cairo** с интерфейсом на русском языке.
+
+### Возможности на Linux
+- **Телеметрия в реальном времени**: температура и загрузка (`%`) для `CPU`, `dGPU`, `iGPU`, история температур, ОЗУ, NVMe, обороты вентиляторов и мощность заряда/разряда батареи (`hwmon`, `nvidia-smi`, `psutil`).
+- **Режимы питания и GPU**: профили `Тихий` / `Баланс` / `Турбо`, режимы `Эко` / `Стандарт` / `Оптимальный` / `Ultimate` через `asusd` / `asusctl`.
+- **Процессор и видеокарта**: лимиты TDP для AMD Ryzen (`SPL` / `sPPT` / `fPPT` через `ryzenadj`), ограничение частоты NVIDIA (`nvidia-smi -lgc/-rgc`) и 8-точечный редактор кривых вентиляторов CPU/GPU.
+- **Экран и батарея**: переключение частоты обновления (`kscreen-doctor`), `Panel Overdrive` и лимит заряда батареи (`40%–100%`).
+- **Подсветка Aura и темы**: `Статика`, `Дыхание`, `Цикл цветов`, `Стробоскоп`, `По температуре` (через `asusctl` и `kbd_rgb_mode` sysfs), анимированное превью клавиатуры и 6 тем Eclipse.
+- **Трей, автозапуск и клавиша Armoury Crate**: системный трей (`StatusNotifierItem`), сворачивание по `✕`, привязка аппаратной клавиши в KDE (`KGlobalAccel`) и встроенный помощник Polkit + udev для работы без постоянного ввода пароля.
+
+### Требования и установка на Linux
+- `asusctl` / `asusd`, Python 3, `python-gobject` (`GTK 4.0`, `Adw 1`), `python-cairo`, `python-psutil`
+- Опционально: `ryzenadj`, `nvidia-smi`, `kscreen-doctor` (KDE Plasma Wayland)
+
+```bash
+git clone https://github.com/Lastmeee/Eclipse.git
+cd Eclipse
+./EclipseLinux/install.sh
+eclipse
+```
 
 ---
 
