@@ -28,6 +28,7 @@ class EclipseConfig:
     aura_brightness: str = "med"
     thermal_reactive: bool = False
     start_minimized: bool = False
+    mouse_sync_aura: bool = False
 
 
 def load_config() -> EclipseConfig:

@@ -4,10 +4,10 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
-### Скачать готовую сборку (`Release v2.0.0`)
+### Скачать готовую сборку (`Release v2.1.0`)
 - **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск для Windows (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
 - **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл для Windows (работает без установки .NET).
-- **[`Eclipse-Linux.tar.gz`](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Linux.tar.gz)** — нативная версия для Linux (`EclipseLinux`).
+- **[`Eclipse-Linux.tar.gz`](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Linux.tar.gz)** — нативная версия для Linux (`EclipseLinux + EclipsePeripherals`).
 
 ---
 
@@ -160,6 +160,7 @@ dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-s
 - **Экран и батарея**: переключение частоты обновления (`kscreen-doctor`), `Panel Overdrive` и лимит заряда батареи (`40%–100%`).
 - **Подсветка Aura и темы**: `Статика`, `Дыхание`, `Цикл цветов`, `Стробоскоп`, `По температуре` (через `asusctl` и `kbd_rgb_mode` sysfs), анимированное превью клавиатуры и 6 тем Eclipse.
 - **Трей, автозапуск и клавиша Armoury Crate**: системный трей (`StatusNotifierItem`), сворачивание по `✕`, привязка аппаратной клавиши в KDE (`KGlobalAccel`) и встроенный помощник Polkit + udev для работы без постоянного ввода пароля.
+- **Вкладка «Периферия» и поддержка мыши Redragon M808-KS Storm Pro (`v2.1.0`)**: изолированный модуль `EclipsePeripherals/`, частота опроса (`125–1000 Гц`), режимы и цвета DPI (`100–16000`, 1–5 ступеней), RGB-подсветка с живым Cairo-превью, отображение заряда батареи на «Обзоре», синхронизация с Aura клавиатуры, автобэкап EEPROM и правило udev (`99-eclipse-mouse.rules`).
 
 ### Требования и установка на Linux
 - `asusctl` / `asusd`, Python 3, `python-gobject` (`GTK 4.0`, `Adw 1`), `python-cairo`, `python-psutil`

@@ -23,7 +23,8 @@ from .hardware import (  # noqa: E402
     SystemInfo,
     TelemetrySnapshot,
 )
-from .theme import PRESETS, ThemePreset, build_css, get_preset  # noqa: E402
+from .theme import PRESETS, ThemePreset, build_css, get_preset, palette_tokens  # noqa: E402
+from .peripherals_bridge import PeripheralsBridge  # noqa: E402
 from .tray import EclipseTray  # noqa: E402
 from .widgets import FanCurveEditor, KeyboardPreview, TelemetryRing, ThermalChart  # noqa: E402
 
@@ -67,6 +68,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         self.cfg: EclipseConfig = load_config()
         self.preset: ThemePreset = get_preset(self.cfg.theme_id)
         self.hw = HardwareBackend()
+        self._peripherals = PeripheralsBridge()
         self.executor = ThreadPoolExecutor(max_workers=3)
 
         self._css_provider = Gtk.CssProvider()
@@ -85,6 +87,8 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._last_on_ac: Optional[bool] = None
         self._last_thermal_sent_ts: float = 0.0
         self._last_thermal_sent_temp: Optional[float] = None
+        self._last_mouse_bat_ts: float = 0.0
+        self._metric_mouse: Optional[Gtk.Label] = None
         self._busy_poll = False
         self._updating_ui = False
         self._force_quit = False
@@ -129,13 +133,31 @@ class EclipseWindow(Adw.ApplicationWindow):
         nav_box.set_hexpand(True)
         nav_box.set_halign(Gtk.Align.CENTER)
 
-        self._nav_buttons: dict[str, Gtk.Button] = {}
-        for page_id, label in (
+        periph_page = self._peripherals.build_page(
+            executor=self.executor,
+            on_status=self._set_status,
+            on_battery_updated=self._on_mouse_battery_updated,
+            get_aura_state=lambda: {
+                "mode": "thermal" if self.cfg.thermal_reactive else self.cfg.aura_mode,
+                "color": self.cfg.aura_color,
+                "speed": self.cfg.aura_speed,
+                "brightness": self.cfg.aura_brightness,
+            },
+            initial_sync_aura=self.cfg.mouse_sync_aura,
+            on_sync_aura_changed=self._on_mouse_sync_aura_changed,
+        )
+
+        nav_items: list[tuple[str, str]] = [
             ("overview", "Обзор"),
             ("performance", "Производительность и вентиляторы"),
             ("aura", "Подсветка и темы"),
-            ("settings", "Настройки"),
-        ):
+        ]
+        if periph_page is not None:
+            nav_items.append(("peripherals", "Периферия"))
+        nav_items.append(("settings", "Настройки"))
+
+        self._nav_buttons: dict[str, Gtk.Button] = {}
+        for page_id, label in nav_items:
             btn = Gtk.Button(label=label)
             btn.add_css_class("eclipse-nav-btn")
             btn.connect("clicked", lambda _b, pid=page_id: self._switch_page(pid))
@@ -164,6 +186,8 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._wrap_scroll(self._build_overview_page()), "overview")
         self._stack.add_named(self._wrap_scroll(self._build_performance_page()), "performance")
         self._stack.add_named(self._wrap_scroll(self._build_aura_page()), "aura")
+        if periph_page is not None:
+            self._stack.add_named(self._wrap_scroll(periph_page), "peripherals")
         self._stack.add_named(self._wrap_scroll(self._build_settings_page()), "settings")
         root.append(self._stack)
 
@@ -247,6 +271,20 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._metric_fan_cpu = self._make_metric_item(metrics_card, "ВЕНТИЛЯТОР CPU")
         self._metric_fan_gpu = self._make_metric_item(metrics_card, "ВЕНТИЛЯТОР GPU")
         self._metric_battery = self._make_metric_item(metrics_card, "БАТАРЕЯ")
+        if self._peripherals.available:
+            mouse_btn = Gtk.Button()
+            mouse_btn.add_css_class("flat")
+            mouse_btn.set_tooltip_text("Открыть настройки мыши во вкладке «Периферия»")
+            mouse_btn.connect("clicked", lambda _b: self._switch_page("peripherals"))
+            m_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            m_lbl = Gtk.Label(label="МЫШЬ", xalign=0)
+            m_lbl.add_css_class("eclipse-section-label")
+            self._metric_mouse = Gtk.Label(label="--", xalign=0)
+            self._metric_mouse.add_css_class("eclipse-metric-value")
+            m_box.append(m_lbl)
+            m_box.append(self._metric_mouse)
+            mouse_btn.set_child(m_box)
+            metrics_card.append(mouse_btn)
         page.append(metrics_card)
 
         # Controls Grid
@@ -909,6 +947,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._thermal_chart.set_theme(preset)
         self._fan_editor.set_theme(preset)
         self._kbd_preview.set_theme(preset)
+        self._peripherals.apply_palette(palette_tokens(preset))
 
         for tid, card in self._theme_cards.items():
             if tid == preset.id:
@@ -961,6 +1000,7 @@ class EclipseWindow(Adw.ApplicationWindow):
             self._update_gpu_power_ui(gpu_pl, gpu_clk)
 
         self._run_async(_fetch, _apply)
+        self._peripherals.refresh()
 
     def _update_gpu_power_ui(self, gpu_pl: GpuPowerLimits, gpu_clk: Optional[GpuClockInfo] = None) -> None:
         self._gpu_limits = gpu_pl
@@ -1003,10 +1043,19 @@ class EclipseWindow(Adw.ApplicationWindow):
             priv.get("kbd_rgb_writable", False),
         )
         if sys_info is not None:
+            if priv.get("ryzen_smu_loaded"):
+                smu_status = "активен"
+            elif priv.get("eac_locked_kernel"):
+                smu_status = "заблокирован (ядро EAC)"
+            elif priv.get("ryzen_smu_autoload"):
+                smu_status = "автозагрузка (после перезагрузки)"
+            else:
+                smu_status = "не загружен"
             self._diag_lbl.set_text(
                 f"Модель: {sys_info.product_name} ({sys_info.board_name}) · Процессор: {sys_info.cpu_model}\n"
                 f"Служба: {sys_info.asusctl_version or 'asusctl'} · "
                 f"ryzenadj: {'ОК' if priv.get('ryzenadj_present') else 'Нет'} · "
+                f"ryzen_smu: {smu_status} · "
                 f"nvidia-smi: {'ОК' if priv.get('nvidia_smi_present') else 'Нет'} · "
                 f"kscreen-doctor: {'ОК' if priv.get('kscreen_present') else 'Нет'}"
             )
@@ -1056,11 +1105,20 @@ class EclipseWindow(Adw.ApplicationWindow):
             return True
         self._busy_poll = True
 
-        def _poll() -> TelemetrySnapshot:
-            return self.hw.read_telemetry()
+        def _poll() -> tuple[TelemetrySnapshot, Optional[object]]:
+            snap = self.hw.read_telemetry()
+            mouse_bat = None
+            now = time.monotonic()
+            if self._peripherals.available and self.is_visible() and (now - self._last_mouse_bat_ts) >= 30.0:
+                self._last_mouse_bat_ts = now
+                mouse_bat = self._peripherals.poll_mouse_battery(min_interval_sec=30.0)
+            return snap, mouse_bat
 
-        def _update(snap: TelemetrySnapshot) -> None:
+        def _update(res: tuple[TelemetrySnapshot, Optional[object]]) -> None:
+            snap, mouse_bat = res
             self._busy_poll = False
+            if mouse_bat is not None:
+                self._on_mouse_battery_updated(mouse_bat)
 
             # CPU Ring
             cpu_usage_txt = f"{snap.cpu_usage:.0f}%"
@@ -1393,6 +1451,26 @@ class EclipseWindow(Adw.ApplicationWindow):
             lambda: self.hw.set_kbd_brightness(level),
             lambda r: self._set_status(r[1]),
         )
+        if self.cfg.mouse_sync_aura and not self.cfg.thermal_reactive:
+            self._peripherals.sync_from_aura(self.cfg.aura_mode, self.cfg.aura_color, self.cfg.aura_speed, level)
+
+    def _on_mouse_sync_aura_changed(self, enabled: bool) -> None:
+        self.cfg.mouse_sync_aura = enabled
+        save_config(self.cfg)
+
+    def _on_mouse_battery_updated(self, bat: Optional[object]) -> None:
+        if self._metric_mouse is None:
+            return
+        if bat is None:
+            self._metric_mouse.set_text("Не подключена")
+            return
+        online = getattr(bat, "online", False)
+        if not online:
+            self._metric_mouse.set_text("Сон")
+            return
+        pct = getattr(bat, "percent", 0)
+        chg = " ⚡" if getattr(bat, "charging", False) else ""
+        self._metric_mouse.set_text(f"{pct}%{chg}")
 
     def _on_apply_aura(self, _btn: Gtk.Button) -> None:
         c1 = _hex_from_rgba(self._color1_btn.get_rgba())
@@ -1412,6 +1490,8 @@ class EclipseWindow(Adw.ApplicationWindow):
             lambda: self.hw.set_aura_effect(mode, c1, self.cfg.aura_color2, spd),
             lambda r: self._set_status(r[1]),
         )
+        if self.cfg.mouse_sync_aura:
+            self._peripherals.sync_from_aura(mode, c1, spd, self.cfg.aura_brightness)
 
     # --- Settings Handlers ---
 

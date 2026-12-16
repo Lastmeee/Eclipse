@@ -41,6 +41,7 @@ class TestEclipseLinuxSmoke(unittest.TestCase):
                     tdp_spl=55,
                     gpu_power_limit=95,
                     start_minimized=True,
+                    mouse_sync_aura=True,
                 )
                 cfg_mod.save_config(c)
                 loaded = cfg_mod.load_config()
@@ -49,6 +50,18 @@ class TestEclipseLinuxSmoke(unittest.TestCase):
                 self.assertEqual(loaded.tdp_spl, 55)
                 self.assertEqual(loaded.gpu_power_limit, 95)
                 self.assertTrue(loaded.start_minimized)
+                self.assertTrue(loaded.mouse_sync_aura)
+
+    def test_peripherals_bridge_fault_isolation(self) -> None:
+        from eclipse_linux.peripherals_bridge import PeripheralsBridge
+
+        with patch("builtins.__import__", side_effect=ImportError("missing peripherals")):
+            bridge = PeripheralsBridge()
+            self.assertFalse(bridge.available)
+            self.assertIsNone(bridge.poll_mouse_battery())
+            bridge.apply_palette({})
+            bridge.refresh()
+            bridge.sync_from_aura("static", "38BDF8", "med", "med")
 
     def test_tray_xml_and_instantiation(self) -> None:
         sni = Gio.DBusNodeInfo.new_for_xml(SNI_XML)
@@ -65,6 +78,9 @@ class TestEclipseLinuxSmoke(unittest.TestCase):
         self.assertIn("asusd_active", priv)
         self.assertIn("polkit_rule_installed", priv)
         self.assertIn("kbd_rgb_writable", priv)
+        self.assertIn("ryzen_smu_loaded", priv)
+        self.assertIn("ryzen_smu_autoload", priv)
+        self.assertIn("eac_locked_kernel", priv)
         self.assertTrue(priv["polkit_rule_installed"])
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -143,6 +159,32 @@ class TestEclipseLinuxSmoke(unittest.TestCase):
         self.assertIsNotNone(snap.cpu_fan_rpm)
         self.assertIsNotNone(snap.battery_limit_pct)
         self.assertIsNotNone(snap.battery_power_w)
+
+
+    def test_apply_ryzen_tdp_smu_and_eac_handling(self) -> None:
+        hw = HardwareBackend()
+        with (
+            patch.object(hw, "is_ryzen_smu_loaded", return_value=True),
+            patch.object(hw, "is_eac_locked_kernel", return_value=False),
+            patch("eclipse_linux.hardware._run", return_value=(True, "Sucessfully set stapm_limit")) as mock_run,
+        ):
+            ok, msg = hw.apply_ryzen_tdp(45, 55, 65)
+            self.assertTrue(ok)
+            self.assertIn("через ryzen_smu", msg)
+            self.assertEqual(mock_run.call_count, 1)
+
+        with (
+            patch.object(hw, "is_ryzen_smu_loaded", return_value=False),
+            patch.object(hw, "is_eac_locked_kernel", return_value=True),
+            patch(
+                "eclipse_linux.hardware._run",
+                return_value=(False, "PCI Bus is not writeable, check secure boot\nno compatible ryzen_smu kernel module found"),
+            ),
+        ):
+            ok, msg = hw.apply_ryzen_tdp(45, 55, 65)
+            self.assertFalse(ok)
+            self.assertIn("linux-cachyos-eac", msg)
+            self.assertIn("linux-cachyos", msg)
 
 
 if __name__ == "__main__":

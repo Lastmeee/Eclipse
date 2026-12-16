@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import getpass
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -335,10 +336,25 @@ class HardwareBackend:
 
     # --- CPU TDP (RyzenAdj) & GPU Power Limit (nvidia-smi) ---
 
+    def is_ryzen_smu_loaded(self) -> bool:
+        """Check whether the ryzen_smu kernel module sysfs interface is available."""
+        return self.RYZEN_SMU_SYSFS.exists()
+
+    def is_eac_locked_kernel(self) -> bool:
+        """Check whether the running kernel enforces EAC integrity lockdown & module signing."""
+        if "eac" in platform.release().lower():
+            return True
+        cmdline = _read_text(Path("/proc/cmdline")) or ""
+        return "lockdown=integrity" in cmdline and "module.sig_enforce=1" in cmdline
+
     def apply_ryzen_tdp(self, spl_w: int, sppt_w: int, fppt_w: int) -> tuple[bool, str]:
         spl_w = max(15, min(100, int(spl_w)))
         sppt_w = max(spl_w, min(100, int(sppt_w)))
         fppt_w = max(sppt_w, min(100, int(fppt_w)))
+
+        if not self.is_ryzen_smu_loaded() and not self.is_eac_locked_kernel():
+            modprobe_bin = shutil.which("modprobe") or "/usr/bin/modprobe"
+            _run(["pkexec", modprobe_bin, "ryzen_smu"], timeout=20.0)
 
         ryzenadj = shutil.which("ryzenadj") or "/usr/bin/ryzenadj"
         cmd = [
@@ -350,7 +366,27 @@ class HardwareBackend:
         ]
         ok, out = _run(cmd, timeout=30.0)
         if ok and not re.search(r"\b(unable|error|fail)\b", out, re.IGNORECASE):
-            return True, f"Лимиты CPU применены: SPL={spl_w} Вт, sPPT={sppt_w} Вт, fPPT={fppt_w} Вт"
+            via_smu = " (через ryzen_smu)" if self.is_ryzen_smu_loaded() else ""
+            return True, f"Лимиты CPU применены: SPL={spl_w} Вт, sPPT={sppt_w} Вт, fPPT={fppt_w} Вт{via_smu}"
+
+        if out and re.search(
+            r"(PCI Bus is not writeable|no compatible ryzen_smu|Operation not permitted)",
+            out,
+            re.IGNORECASE,
+        ):
+            if self.is_eac_locked_kernel():
+                return (
+                    False,
+                    "Ядро linux-cachyos-eac принудительно блокирует /dev/mem и сторонние модули "
+                    "(module.sig_enforce=1, lockdown=integrity). Для управления TDP при включённом "
+                    "Secure Boot загрузитесь в ядро linux-cachyos или linux-cachyos-lts.",
+                )
+            return (
+                False,
+                "Модуль ядра ryzen_smu не загружен. Включите автозагрузку через «Установить правила» "
+                "в настройках Eclipse или выполните: sudo modprobe ryzen_smu",
+            )
+
         return False, out or "Не удалось применить лимиты CPU (отменено или ошибка ryzenadj)"
 
     def get_gpu_power_limits(self) -> GpuPowerLimits:
@@ -819,6 +855,9 @@ class HardwareBackend:
     AUTOSTART_FILE = Path.home() / ".config" / "autostart" / "io.github.lastmeee.Eclipse.desktop"
     POLKIT_RULE = Path("/etc/polkit-1/rules.d/50-eclipse-asus.rules")
     UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-tuf-kbd.rules")
+    MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-mouse.rules")
+    RYZEN_SMU_SYSFS = Path("/sys/kernel/ryzen_smu_drv")
+    RYZEN_SMU_LOAD_CONF = Path("/etc/modules-load.d/ryzen_smu.conf")
 
     def is_autostart_enabled(self) -> bool:
         return self.AUTOSTART_FILE.exists()
@@ -912,9 +951,13 @@ class HardwareBackend:
         return {
             "asusd_active": ok_asusd and out_asusd.strip() == "active",
             "ryzenadj_present": shutil.which("ryzenadj") is not None,
+            "ryzen_smu_loaded": self.is_ryzen_smu_loaded(),
+            "ryzen_smu_autoload": self.RYZEN_SMU_LOAD_CONF.exists(),
+            "eac_locked_kernel": self.is_eac_locked_kernel(),
             "nvidia_smi_present": shutil.which("nvidia-smi") is not None,
             "kscreen_present": shutil.which("kscreen-doctor") is not None,
             "polkit_rule_installed": self.POLKIT_RULE.exists() or self.UDEV_RULE.exists(),
+            "mouse_udev_installed": self.MOUSE_UDEV_RULE.exists(),
             "kbd_rgb_writable": self.KBD_RGB_MODE_PATH.exists() and os.access(self.KBD_RGB_MODE_PATH, os.W_OK),
         }
 
@@ -936,22 +979,31 @@ class HardwareBackend:
             'ACTION=="add", SUBSYSTEM=="leds", KERNEL=="asus::kbd_backlight", '
             'RUN+="/bin/chmod 0666 /sys/class/leds/asus::kbd_backlight/kbd_rgb_mode"\n'
         )
+        mouse_udev_txt = (
+            'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="25a7", MODE="0660", TAG+="uaccess"\n'
+        )
         script = (
             f"cat > {self.POLKIT_RULE} << 'EOF'\n{polkit_js}EOF\n"
             f"chmod 644 {self.POLKIT_RULE}\n"
             f"cat > {self.UDEV_RULE} << 'EOF'\n{udev_txt}EOF\n"
             f"chmod 644 {self.UDEV_RULE}\n"
+            f"cat > {self.MOUSE_UDEV_RULE} << 'EOF'\n{mouse_udev_txt}EOF\n"
+            f"chmod 644 {self.MOUSE_UDEV_RULE}\n"
+            f"printf 'ryzen_smu\\n' > {self.RYZEN_SMU_LOAD_CONF}\n"
+            f"chmod 644 {self.RYZEN_SMU_LOAD_CONF}\n"
+            "modprobe ryzen_smu >/dev/null 2>&1 || true\n"
             f"if [ -e {self.KBD_RGB_MODE_PATH} ]; then chmod 0666 {self.KBD_RGB_MODE_PATH}; fi\n"
             "udevadm control --reload-rules >/dev/null 2>&1 || true\n"
+            "udevadm trigger --subsystem-match=hidraw >/dev/null 2>&1 || true\n"
         )
         ok, out = _run(["pkexec", "/bin/sh", "-c", script], timeout=30.0)
         if ok:
-            return True, "Правила Polkit (CPU/GPU) и udev (подсветка) установлены"
+            return True, "Правила Polkit (CPU/GPU), udev (подсветка) и автозагрузка ryzen_smu установлены"
         return False, out or "Не удалось установить правила (отменено)"
 
     def remove_passwordless_rules(self) -> tuple[bool, str]:
         script = (
-            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE}\n"
+            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE} {self.MOUSE_UDEV_RULE}\n"
             f"if [ -e {self.KBD_RGB_MODE_PATH} ]; then chmod 0200 {self.KBD_RGB_MODE_PATH}; fi\n"
             "udevadm control --reload-rules >/dev/null 2>&1 || true\n"
         )

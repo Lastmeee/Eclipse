@@ -13,7 +13,7 @@ mkdir -p "${BIN_DIR}" "${APP_DIR}"
 # 1. Launcher
 cat > "${BIN_DIR}/eclipse" <<EOF
 #!/usr/bin/env bash
-export PYTHONPATH="${SCRIPT_DIR}\${PYTHONPATH:+:\$PYTHONPATH}"
+export PYTHONPATH="${SCRIPT_DIR}:${REPO_ROOT}/EclipsePeripherals\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m eclipse_linux.main "\$@"
 EOF
 chmod +x "${BIN_DIR}/eclipse"
