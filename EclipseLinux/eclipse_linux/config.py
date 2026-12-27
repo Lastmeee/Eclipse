@@ -21,6 +21,13 @@ class EclipseConfig:
     tdp_fppt: int = 75
     gpu_power_limit: int = 80
     gpu_max_clock_mhz: int = 0
+    gpu_clock_offset_mhz: int = 0
+    gpu_mem_offset_mhz: int = 0
+    gpu_dynamic_boost_w: int = 25
+    gpu_temp_target_c: int = 87
+    gpu_wmi_persist_boot: bool = True
+    gpu_wmi_auto_turbo: bool = True
+    active_profile_id: str = ""
     aura_mode: str = "static"
     aura_color: str = "F20D2F"
     aura_color2: str = "11151D"

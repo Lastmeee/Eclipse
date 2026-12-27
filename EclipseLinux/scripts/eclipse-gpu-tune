@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""Root-owned NVML helper for safe NVIDIA RTX GPU clock/VRAM offset and clock cap tuning."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from typing import Optional
+
+NVML_CLOCK_GRAPHICS = 0
+NVML_CLOCK_MEM = 2
+NVML_PSTATE_0 = 0
+NVML_ERROR_NOT_SUPPORTED = 3
+
+CORE_LIMIT_MIN = -500
+CORE_LIMIT_MAX = 500
+MEM_LIMIT_MIN = -1000
+MEM_LIMIT_MAX = 4000
+CLOCK_CAP_MIN = 600
+CLOCK_LOCK_MIN = 210
+
+ASUS_WMI_NV_BOOST = Path("/sys/devices/platform/asus-nb-wmi/nv_dynamic_boost")
+ASUS_WMI_NV_TEMP = Path("/sys/devices/platform/asus-nb-wmi/nv_temp_target")
+ASUS_ARMOURY_BASE_TGP = Path(
+    "/sys/class/firmware-attributes/asus-armoury/attributes/nv_base_tgp/current_value"
+)
+GPU_LIMITS_CONF = Path("/etc/eclipse-gpu-limits.conf")
+
+BOOST_MIN = 5
+BOOST_MAX = 25
+TEMP_MIN = 75
+TEMP_MAX = 87
+
+
+class NvmlClockOffsetV1(ctypes.Structure):
+    _fields_ = [
+        ("version", ctypes.c_uint),
+        ("type", ctypes.c_uint),
+        ("pstate", ctypes.c_uint),
+        ("clockOffsetMHz", ctypes.c_int),
+        ("minClockOffsetMHz", ctypes.c_int),
+        ("maxClockOffsetMHz", ctypes.c_int),
+    ]
+
+
+NVML_CLOCK_OFFSET_V1 = (1 << 24) | ctypes.sizeof(NvmlClockOffsetV1)
+
+
+def _load_nvml():
+    nvml = ctypes.CDLL("libnvidia-ml.so.1")
+    nvml.nvmlInit_v2.argtypes = []
+    nvml.nvmlInit_v2.restype = ctypes.c_int
+    nvml.nvmlShutdown.argtypes = []
+    nvml.nvmlShutdown.restype = ctypes.c_int
+    nvml.nvmlErrorString.argtypes = [ctypes.c_int]
+    nvml.nvmlErrorString.restype = ctypes.c_char_p
+    nvml.nvmlDeviceGetHandleByIndex_v2.argtypes = [ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p)]
+    nvml.nvmlDeviceGetHandleByIndex_v2.restype = ctypes.c_int
+    nvml.nvmlDeviceGetMaxClockInfo.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.POINTER(ctypes.c_uint)]
+    nvml.nvmlDeviceGetMaxClockInfo.restype = ctypes.c_int
+    nvml.nvmlDeviceSetGpuLockedClocks.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+    nvml.nvmlDeviceSetGpuLockedClocks.restype = ctypes.c_int
+    nvml.nvmlDeviceResetGpuLockedClocks.argtypes = [ctypes.c_void_p]
+    nvml.nvmlDeviceResetGpuLockedClocks.restype = ctypes.c_int
+
+    for name in ("nvmlDeviceGetClockOffsets", "nvmlDeviceSetClockOffsets"):
+        fn = getattr(nvml, name, None)
+        if fn is not None:
+            fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(NvmlClockOffsetV1)]
+            fn.restype = ctypes.c_int
+
+    for name in (
+        "nvmlDeviceGetGpcClkVfOffset",
+        "nvmlDeviceSetGpcClkVfOffset",
+        "nvmlDeviceGetMemClkVfOffset",
+        "nvmlDeviceSetMemClkVfOffset",
+    ):
+        fn = getattr(nvml, name, None)
+        if fn is not None:
+            is_get = name.startswith("nvmlDeviceGet")
+            fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int) if is_get else ctypes.c_int]
+            fn.restype = ctypes.c_int
+
+    return nvml
+
+
+def _err_str(nvml, rc: int) -> str:
+    try:
+        raw = nvml.nvmlErrorString(rc)
+        if raw:
+            return raw.decode("utf-8", errors="replace")
+    except Exception:
+        pass
+    return f"NVML error {rc}"
+
+
+def _get_max_graphics_clock(nvml, handle) -> int:
+    val = ctypes.c_uint(0)
+    rc = nvml.nvmlDeviceGetMaxClockInfo(handle, NVML_CLOCK_GRAPHICS, ctypes.byref(val))
+    if rc == 0 and val.value >= CLOCK_CAP_MIN:
+        return int(val.value)
+    return 3090
+
+
+def _get_clock_offset(nvml, handle, clock_type: int, default_min: int, default_max: int) -> tuple[int, int, int]:
+    get_fn = getattr(nvml, "nvmlDeviceGetClockOffsets", None)
+    if get_fn is not None:
+        st = NvmlClockOffsetV1()
+        st.version = NVML_CLOCK_OFFSET_V1
+        st.type = clock_type
+        st.pstate = NVML_PSTATE_0
+        rc = get_fn(handle, ctypes.byref(st))
+        if rc == 0:
+            return int(st.clockOffsetMHz), int(st.minClockOffsetMHz), int(st.maxClockOffsetMHz)
+        if rc != NVML_ERROR_NOT_SUPPORTED:
+            raise RuntimeError(f"nvmlDeviceGetClockOffsets({clock_type}) failed: {_err_str(nvml, rc)}")
+
+    legacy_name = "nvmlDeviceGetGpcClkVfOffset" if clock_type == NVML_CLOCK_GRAPHICS else "nvmlDeviceGetMemClkVfOffset"
+    legacy_fn = getattr(nvml, legacy_name, None)
+    if legacy_fn is not None:
+        val = ctypes.c_int(0)
+        rc = legacy_fn(handle, ctypes.byref(val))
+        if rc == 0:
+            return int(val.value), default_min, default_max
+        raise RuntimeError(f"{legacy_name} failed: {_err_str(nvml, rc)}")
+
+    raise RuntimeError(f"No NVML offset getter available for clock type {clock_type}")
+
+
+def _set_clock_offset(nvml, handle, clock_type: int, offset_val: int, hw_min: int, hw_max: int) -> None:
+    clamped = max(hw_min, min(hw_max, offset_val))
+    set_fn = getattr(nvml, "nvmlDeviceSetClockOffsets", None)
+    if set_fn is not None:
+        st = NvmlClockOffsetV1()
+        st.version = NVML_CLOCK_OFFSET_V1
+        st.type = clock_type
+        st.pstate = NVML_PSTATE_0
+        st.clockOffsetMHz = clamped
+        rc = set_fn(handle, ctypes.byref(st))
+        if rc == 0:
+            return
+        if rc != NVML_ERROR_NOT_SUPPORTED:
+            raise RuntimeError(f"nvmlDeviceSetClockOffsets({clock_type}, {clamped}) failed: {_err_str(nvml, rc)}")
+
+    legacy_name = "nvmlDeviceSetGpcClkVfOffset" if clock_type == NVML_CLOCK_GRAPHICS else "nvmlDeviceSetMemClkVfOffset"
+    legacy_fn = getattr(nvml, legacy_name, None)
+    if legacy_fn is not None:
+        rc = legacy_fn(handle, clamped)
+        if rc == 0:
+            return
+        raise RuntimeError(f"{legacy_name}({clamped}) failed: {_err_str(nvml, rc)}")
+
+    raise RuntimeError(f"No NVML offset setter available for clock type {clock_type}")
+
+
+def _read_int(path: Path) -> Optional[int]:
+    try:
+        return int(path.read_text(encoding="utf-8", errors="ignore").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _write_sysfs_int(path: Path, value: int, label: str) -> None:
+    if not path.exists():
+        raise RuntimeError(f"Sysfs node not found: {path}")
+    try:
+        path.write_text(f"{value}\n", encoding="ascii")
+    except OSError as exc:
+        raise RuntimeError(f"Failed to set {label}={value} ({path}): {exc}") from exc
+
+
+def _read_wmi_status() -> dict[str, object]:
+    boost = _read_int(ASUS_WMI_NV_BOOST)
+    temp = _read_int(ASUS_WMI_NV_TEMP)
+    base_tgp = _read_int(ASUS_ARMOURY_BASE_TGP)
+    return {
+        "available": boost is not None and temp is not None,
+        "dynamic_boost_w": boost,
+        "temp_target_c": temp,
+        "base_tgp_w": base_tgp,
+        "persist_boot": GPU_LIMITS_CONF.exists(),
+    }
+
+
+def _save_persisted_wmi(dynamic_boost_w: Optional[int], temp_target_c: Optional[int]) -> None:
+    boost = dynamic_boost_w if dynamic_boost_w is not None else _read_int(ASUS_WMI_NV_BOOST)
+    temp = temp_target_c if temp_target_c is not None else _read_int(ASUS_WMI_NV_TEMP)
+    if boost is None or temp is None:
+        raise RuntimeError("Cannot persist WMI GPU limits: current sysfs values are unavailable")
+    if not (BOOST_MIN <= boost <= BOOST_MAX):
+        raise RuntimeError(f"Refusing to persist invalid dynamic_boost_w={boost}")
+    if not (TEMP_MIN <= temp <= TEMP_MAX):
+        raise RuntimeError(f"Refusing to persist invalid temp_target_c={temp}")
+
+    GPU_LIMITS_CONF.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(
+        {"dynamic_boost_w": int(boost), "temp_target_c": int(temp)},
+        indent=2,
+    ) + "\n"
+    fd, tmp_path = tempfile.mkstemp(prefix=".eclipse-gpu-limits_", suffix=".tmp", dir=str(GPU_LIMITS_CONF.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, GPU_LIMITS_CONF)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _remove_persisted_wmi() -> None:
+    try:
+        GPU_LIMITS_CONF.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _apply_saved_wmi() -> None:
+    if not GPU_LIMITS_CONF.exists():
+        return
+    data = json.loads(GPU_LIMITS_CONF.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError(f"Invalid JSON in {GPU_LIMITS_CONF}")
+    boost = data.get("dynamic_boost_w")
+    temp = data.get("temp_target_c")
+    if boost is not None:
+        if not isinstance(boost, int) or isinstance(boost, bool) or not (BOOST_MIN <= boost <= BOOST_MAX):
+            raise RuntimeError(f"Invalid persisted dynamic_boost_w={boost}")
+        _write_sysfs_int(ASUS_WMI_NV_BOOST, boost, "nv_dynamic_boost")
+    if temp is not None:
+        if not isinstance(temp, int) or isinstance(temp, bool) or not (TEMP_MIN <= temp <= TEMP_MAX):
+            raise RuntimeError(f"Invalid persisted temp_target_c={temp}")
+        _write_sysfs_int(ASUS_WMI_NV_TEMP, temp, "nv_temp_target")
+
+
+def _parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Eclipse NVIDIA NVML GPU tuning helper")
+    parser.add_argument("--status", action="store_true", help="Print current NVML tuning status as JSON")
+    parser.add_argument("--core-offset", type=int, default=None, help="Core clock offset in MHz [-500..500]")
+    parser.add_argument("--mem-offset-nvml", type=int, default=None, help="VRAM clock offset in NVML units [-1000..4000]")
+    parser.add_argument("--max-clock", type=int, default=None, help="Max GPU clock in MHz (0 to reset, >=600 to cap)")
+    parser.add_argument("--reset", action="store_true", help="Reset offsets to 0 and unlock GPU clocks")
+    parser.add_argument("--wmi-status", action="store_true", help="Print current ASUS WMI GPU limits as JSON")
+    parser.add_argument("--dynamic-boost", type=int, default=None, help="ASUS WMI nv_dynamic_boost in W [5..25]")
+    parser.add_argument("--temp-target", type=int, default=None, help="ASUS WMI nv_temp_target in C [75..87]")
+    parser.add_argument("--wmi-reset", action="store_true", help="Reset ASUS WMI boost=5W and temp_target=75C")
+    parser.add_argument("--persist", type=int, choices=(0, 1), default=None, help="Persist (1) or remove (0) /etc/eclipse-gpu-limits.conf")
+    parser.add_argument("--apply-saved", action="store_true", help="Apply saved WMI GPU limits from /etc/eclipse-gpu-limits.conf")
+    args = parser.parse_args(argv)
+
+    has_nvml = any([args.status, args.reset, args.core_offset is not None, args.mem_offset_nvml is not None, args.max_clock is not None])
+    has_wmi = any([args.wmi_status, args.wmi_reset, args.dynamic_boost is not None, args.temp_target is not None, args.persist is not None, args.apply_saved])
+
+    if not has_nvml and not has_wmi:
+        parser.error(
+            "At least one action flag (--status, --core-offset, --mem-offset-nvml, --max-clock, --reset, "
+            "--wmi-status, --dynamic-boost, --temp-target, --wmi-reset, --persist, --apply-saved) is required"
+        )
+
+    if args.core_offset is not None and not (CORE_LIMIT_MIN <= args.core_offset <= CORE_LIMIT_MAX):
+        parser.error(f"--core-offset must be between {CORE_LIMIT_MIN} and {CORE_LIMIT_MAX}")
+    if args.mem_offset_nvml is not None and not (MEM_LIMIT_MIN <= args.mem_offset_nvml <= MEM_LIMIT_MAX):
+        parser.error(f"--mem-offset-nvml must be between {MEM_LIMIT_MIN} and {MEM_LIMIT_MAX}")
+    if args.max_clock is not None and args.max_clock != 0 and args.max_clock < CLOCK_CAP_MIN:
+        parser.error(f"--max-clock must be 0 or >= {CLOCK_CAP_MIN}")
+    if args.dynamic_boost is not None and not (BOOST_MIN <= args.dynamic_boost <= BOOST_MAX):
+        parser.error(f"--dynamic-boost must be between {BOOST_MIN} and {BOOST_MAX}")
+    if args.temp_target is not None and not (TEMP_MIN <= args.temp_target <= TEMP_MAX):
+        parser.error(f"--temp-target must be between {TEMP_MIN} and {TEMP_MAX}")
+
+    return args
+
+
+def _run_wmi_actions(args: argparse.Namespace) -> None:
+    if args.apply_saved:
+        _apply_saved_wmi()
+
+    eff_boost = args.dynamic_boost
+    eff_temp = args.temp_target
+
+    if args.wmi_reset:
+        eff_boost = BOOST_MIN
+        eff_temp = TEMP_MIN
+        _write_sysfs_int(ASUS_WMI_NV_BOOST, eff_boost, "nv_dynamic_boost")
+        _write_sysfs_int(ASUS_WMI_NV_TEMP, eff_temp, "nv_temp_target")
+    else:
+        if args.dynamic_boost is not None:
+            _write_sysfs_int(ASUS_WMI_NV_BOOST, args.dynamic_boost, "nv_dynamic_boost")
+        if args.temp_target is not None:
+            _write_sysfs_int(ASUS_WMI_NV_TEMP, args.temp_target, "nv_temp_target")
+
+    if args.persist == 1:
+        _save_persisted_wmi(eff_boost, eff_temp)
+    elif args.persist == 0:
+        _remove_persisted_wmi()
+
+    if args.wmi_status:
+        print(json.dumps(_read_wmi_status()))
+
+
+def main(argv: list[str]) -> int:
+    args = _parse_args(argv)
+    has_nvml = any([args.status, args.reset, args.core_offset is not None, args.mem_offset_nvml is not None, args.max_clock is not None])
+    has_wmi = any([args.wmi_status, args.wmi_reset, args.dynamic_boost is not None, args.temp_target is not None, args.persist is not None, args.apply_saved])
+
+    if has_wmi:
+        try:
+            _run_wmi_actions(args)
+        except Exception as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+
+    if not has_nvml:
+        return 0
+
+    nvml = _load_nvml()
+    rc = nvml.nvmlInit_v2()
+    if rc != 0:
+        print(f"nvmlInit_v2 failed: {_err_str(nvml, rc)}", file=sys.stderr)
+        return 1
+
+    try:
+        handle = ctypes.c_void_p()
+        rc = nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(handle))
+        if rc != 0:
+            print(f"nvmlDeviceGetHandleByIndex_v2 failed: {_err_str(nvml, rc)}", file=sys.stderr)
+            return 1
+
+        core_cur, core_min, core_max = _get_clock_offset(nvml, handle, NVML_CLOCK_GRAPHICS, -1000, 1000)
+        mem_cur, mem_min, mem_max = _get_clock_offset(nvml, handle, NVML_CLOCK_MEM, -2000, 6000)
+        max_clk = _get_max_graphics_clock(nvml, handle)
+
+        if args.reset:
+            _set_clock_offset(nvml, handle, NVML_CLOCK_GRAPHICS, 0, core_min, core_max)
+            _set_clock_offset(nvml, handle, NVML_CLOCK_MEM, 0, mem_min, mem_max)
+            rc = nvml.nvmlDeviceResetGpuLockedClocks(handle)
+            if rc != 0:
+                raise RuntimeError(f"nvmlDeviceResetGpuLockedClocks failed: {_err_str(nvml, rc)}")
+        else:
+            if args.core_offset is not None:
+                _set_clock_offset(nvml, handle, NVML_CLOCK_GRAPHICS, args.core_offset, core_min, core_max)
+            if args.mem_offset_nvml is not None:
+                _set_clock_offset(nvml, handle, NVML_CLOCK_MEM, args.mem_offset_nvml, mem_min, mem_max)
+            if args.max_clock is not None:
+                if args.max_clock == 0:
+                    rc = nvml.nvmlDeviceResetGpuLockedClocks(handle)
+                    if rc != 0:
+                        raise RuntimeError(f"nvmlDeviceResetGpuLockedClocks failed: {_err_str(nvml, rc)}")
+                else:
+                    target = min(args.max_clock, max_clk)
+                    rc = nvml.nvmlDeviceSetGpuLockedClocks(handle, CLOCK_LOCK_MIN, target)
+                    if rc != 0:
+                        raise RuntimeError(f"nvmlDeviceSetGpuLockedClocks({CLOCK_LOCK_MIN}, {target}) failed: {_err_str(nvml, rc)}")
+
+        if args.status:
+            core_cur, core_min, core_max = _get_clock_offset(nvml, handle, NVML_CLOCK_GRAPHICS, -1000, 1000)
+            mem_cur, mem_min, mem_max = _get_clock_offset(nvml, handle, NVML_CLOCK_MEM, -2000, 6000)
+            payload = {
+                "available": True,
+                "core_offset_mhz": core_cur,
+                "core_min_mhz": core_min,
+                "core_max_mhz": core_max,
+                "mem_offset_nvml": mem_cur,
+                "mem_min_nvml": mem_min,
+                "mem_max_nvml": mem_max,
+                "max_clock_mhz": max_clk,
+            }
+            print(json.dumps(payload))
+
+        return 0
+    except Exception as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    finally:
+        nvml.nvmlShutdown()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

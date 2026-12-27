@@ -139,6 +139,16 @@ class TestRedragonStormPro(unittest.TestCase):
             finally:
                 ex.shutdown(wait=False)
 
+    def test_permission_denied_state(self) -> None:
+        mock = MockHidTransport(initial_eeprom=LIVE_STORM_PRO_DUMP, permission_denied=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            svc = MouseService(transport=mock, backup_path=Path(tmp) / "bak.bin")
+            st = svc.read_state()
+            self.assertTrue(st.connected)
+            self.assertFalse(st.online)
+            self.assertTrue(st.permission_denied)
+            self.assertEqual(st.device_path, "/dev/hidraw-mock")
+
 
 if __name__ == "__main__":
     unittest.main()

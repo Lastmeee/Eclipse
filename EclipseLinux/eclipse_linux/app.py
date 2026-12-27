@@ -10,18 +10,30 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+gi.require_version("Pango", "1.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .config import EclipseConfig, load_config, save_config  # noqa: E402
 from .hardware import (  # noqa: E402
+    MEM_NVML_SCALE,
     ControlState,
     DisplayMode,
     FanCurveData,
     GpuClockInfo,
     GpuPowerLimits,
+    GpuTuningInfo,
+    GpuWmiLimits,
     HardwareBackend,
+    ProfileApplyResult,
     SystemInfo,
     TelemetrySnapshot,
+)
+from .profiles import (  # noqa: E402
+    GameProfile,
+    load_profiles,
+    make_custom_profile_id,
+    reset_builtin_profile,
+    save_profiles,
 )
 from .theme import PRESETS, ThemePreset, build_css, get_preset, palette_tokens  # noqa: E402
 from .peripherals_bridge import PeripheralsBridge  # noqa: E402
@@ -61,7 +73,7 @@ class EclipseWindow(Adw.ApplicationWindow):
     def __init__(self, app: "EclipseApp") -> None:
         super().__init__(application=app, title="Eclipse")
         Gtk.Window.set_default_icon_name("io.github.lastmeee.Eclipse")
-        self.set_default_size(1140, 760)
+        self.set_default_size(1140, 720)
         self.add_css_class("eclipse-window")
 
         self._app_ref = app
@@ -81,6 +93,17 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._ctrl_state = ControlState()
         self._gpu_limits = GpuPowerLimits()
         self._gpu_clock = GpuClockInfo()
+        self._gpu_tuning = GpuTuningInfo()
+        self._gpu_wmi = GpuWmiLimits()
+        self._sys_info: Optional[SystemInfo] = None
+        self._profiles: list[GameProfile] = load_profiles()
+        self._editing_profile_id: Optional[str] = self._profiles[0].id if self._profiles else None
+        self._profile_cards: dict[str, Gtk.Widget] = {}
+        self._prof_editor_asus = "Balanced"
+        self._prof_editor_fan = "default"
+        self._prof_editor_disp = "keep"
+        self._prof_editor_od: Optional[bool] = None
+        self._last_profile_summary = ""
         self._fan_curves_cache: dict[str, FanCurveData] = {}
         self._selected_fan_profile = "Balanced"
         self._selected_fan = "CPU"
@@ -124,6 +147,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         title_lbl.add_css_class("eclipse-title")
         self._sys_lbl = Gtk.Label(label="Центр управления ASUS TUF / ROG", xalign=0)
         self._sys_lbl.add_css_class("eclipse-subtitle")
+        self._sys_lbl.set_ellipsize(Pango.EllipsizeMode.END)
         brand_box.append(title_lbl)
         brand_box.append(self._sys_lbl)
         header.append(brand_box)
@@ -149,6 +173,7 @@ class EclipseWindow(Adw.ApplicationWindow):
 
         nav_items: list[tuple[str, str]] = [
             ("overview", "Обзор"),
+            ("profiles", "Профиль"),
             ("performance", "Производительность и вентиляторы"),
             ("aura", "Подсветка и темы"),
         ]
@@ -181,9 +206,12 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._stack = Gtk.Stack()
         self._stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self._stack.set_transition_duration(150)
+        self._stack.set_hhomogeneous(False)
+        self._stack.set_vhomogeneous(False)
         self._stack.set_vexpand(True)
 
         self._stack.add_named(self._wrap_scroll(self._build_overview_page()), "overview")
+        self._stack.add_named(self._wrap_scroll(self._build_profiles_page()), "profiles")
         self._stack.add_named(self._wrap_scroll(self._build_performance_page()), "performance")
         self._stack.add_named(self._wrap_scroll(self._build_aura_page()), "aura")
         if periph_page is not None:
@@ -197,6 +225,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         status_box.add_css_class("eclipse-statusbar")
         self._status_lbl = Gtk.Label(label="Готово", xalign=0)
+        self._status_lbl.set_ellipsize(Pango.EllipsizeMode.END)
         self._status_lbl.set_hexpand(True)
         status_box.append(self._status_lbl)
 
@@ -207,8 +236,8 @@ class EclipseWindow(Adw.ApplicationWindow):
     @staticmethod
     def _wrap_scroll(child: Gtk.Widget) -> Gtk.ScrolledWindow:
         clamp = Adw.Clamp()
-        clamp.set_maximum_size(1220)
-        clamp.set_tightening_threshold(960)
+        clamp.set_maximum_size(1160)
+        clamp.set_tightening_threshold(920)
         clamp.set_child(child)
         sc = Gtk.ScrolledWindow()
         sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -262,9 +291,8 @@ class EclipseWindow(Adw.ApplicationWindow):
         page.append(top_row)
 
         # Compact Metrics Bar
-        metrics_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        metrics_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         metrics_card.add_css_class("eclipse-card")
-        metrics_card.set_homogeneous(True)
 
         self._metric_ram = self._make_metric_item(metrics_card, "ПАМЯТЬ (ОЗУ)")
         self._metric_nvme = self._make_metric_item(metrics_card, "SSD (NVMe)")
@@ -274,13 +302,17 @@ class EclipseWindow(Adw.ApplicationWindow):
         if self._peripherals.available:
             mouse_btn = Gtk.Button()
             mouse_btn.add_css_class("flat")
+            mouse_btn.add_css_class("eclipse-metric-btn")
+            mouse_btn.set_hexpand(True)
             mouse_btn.set_tooltip_text("Открыть настройки мыши во вкладке «Периферия»")
             mouse_btn.connect("clicked", lambda _b: self._switch_page("peripherals"))
             m_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             m_lbl = Gtk.Label(label="МЫШЬ", xalign=0)
             m_lbl.add_css_class("eclipse-section-label")
+            m_lbl.set_ellipsize(Pango.EllipsizeMode.END)
             self._metric_mouse = Gtk.Label(label="--", xalign=0)
             self._metric_mouse.add_css_class("eclipse-metric-value")
+            self._metric_mouse.set_ellipsize(Pango.EllipsizeMode.END)
             m_box.append(m_lbl)
             m_box.append(self._metric_mouse)
             mouse_btn.set_child(m_box)
@@ -405,10 +437,13 @@ class EclipseWindow(Adw.ApplicationWindow):
     @staticmethod
     def _make_metric_item(parent: Gtk.Box, title: str) -> Gtk.Label:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        box.set_hexpand(True)
         lbl = Gtk.Label(label=title, xalign=0)
         lbl.add_css_class("eclipse-section-label")
+        lbl.set_ellipsize(Pango.EllipsizeMode.END)
         val = Gtk.Label(label="--", xalign=0)
         val.add_css_class("eclipse-metric-value")
+        val.set_ellipsize(Pango.EllipsizeMode.END)
         box.append(lbl)
         box.append(val)
         parent.append(box)
@@ -432,6 +467,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         tdp_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         tdp_title = Gtk.Label(label="ЛИМИТЫ МОЩНОСТИ ПРОЦЕССОРА (AMD RYZEN · ryzenadj)", xalign=0)
         tdp_title.add_css_class("eclipse-card-title")
+        tdp_title.set_ellipsize(Pango.EllipsizeMode.END)
         tdp_title.set_hexpand(True)
         tdp_hdr.append(tdp_title)
 
@@ -460,6 +496,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         tdp_note = Gtk.Label(
             label="Требуются права администратора (можно разрешить без пароля во вкладке «Настройки»)",
             xalign=0,
+            wrap=True,
         )
         tdp_note.add_css_class("eclipse-subtitle")
         tdp_note.set_hexpand(True)
@@ -471,57 +508,205 @@ class EclipseWindow(Adw.ApplicationWindow):
         tdp_card.append(tdp_footer)
         page.append(tdp_card)
 
-        # GPU Clock Cap + Read-only TGP Card (NVIDIA RTX)
+        # GPU Undervolting & Overclocking Card (NVIDIA RTX · NVML)
         gpu_pl_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         gpu_pl_card.add_css_class("eclipse-card")
 
         gpu_pl_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        gpu_pl_title = Gtk.Label(label="УПРАВЛЕНИЕ ЧАСТОТОЙ И МОЩНОСТЬЮ GPU (NVIDIA RTX · nvidia-smi)", xalign=0)
+        gpu_pl_title = Gtk.Label(label="АНДЕРВОЛЬТИНГ И РАЗГОН GPU (NVIDIA RTX · NVML)", xalign=0)
         gpu_pl_title.add_css_class("eclipse-card-title")
+        gpu_pl_title.set_ellipsize(Pango.EllipsizeMode.END)
         gpu_pl_title.set_hexpand(True)
         gpu_pl_hdr.append(gpu_pl_title)
 
-        for label, mhz in (
-            ("Тихий (1350 МГц)", 1350),
-            ("Баланс (1950 МГц)", 1950),
-            ("Игры (2550 МГц)", 2550),
-            ("Авто / Макс", 3090),
+        for label, core_mhz, mem_mhz, cap_mhz in (
+            ("Сток", 0, 0, None),
+            ("Тихий", 105, 500, 1950),
+            ("Баланс", 150, 1000, 2550),
+            ("Турбо", 195, 1250, 2760),
         ):
             gb = Gtk.Button(label=label)
             gb.add_css_class("eclipse-pill-btn")
-            gb.connect("clicked", lambda _w, m=mhz: self._set_gpu_clk_slider(m))
+            gb.connect(
+                "clicked",
+                lambda _w, c=core_mhz, m=mem_mhz, k=cap_mhz: self._set_gpu_tuning_sliders(c, m, k),
+            )
             gpu_pl_hdr.append(gb)
         gpu_pl_card.append(gpu_pl_hdr)
 
-        gpu_pl_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        init_clk = self.cfg.gpu_max_clock_mhz if self.cfg.gpu_max_clock_mhz > 0 else 3090
-        self._gpu_clk_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 600, 3090, 50)
-        self._gpu_clk_scale.set_value(init_clk)
-        self._gpu_clk_scale.set_hexpand(True)
-        self._gpu_clk_scale.connect("value-changed", self._on_gpu_clk_slider_changed)
-        self._gpu_clk_val_lbl = Gtk.Label(
-            label="Авто (Макс)" if init_clk >= 3090 else f"до {init_clk} МГц"
+        gpu_sliders = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        gpu_sliders.set_homogeneous(True)
+
+        # Slider 1: Core Clock Offset (P0)
+        init_core = self._snap_step(max(-300, min(400, self.cfg.gpu_clock_offset_mhz)), 15)
+        self._gpu_core_scale, self._gpu_core_val_lbl = self._make_gpu_slider(
+            gpu_sliders,
+            "Ядро (Core, P0)",
+            -300,
+            400,
+            15,
+            init_core,
+            self._format_core_offset,
+            snap_step=15,
         )
-        self._gpu_clk_val_lbl.add_css_class("eclipse-metric-value")
 
-        apply_gpu_clk_btn = Gtk.Button(label="Применить лимит GPU")
-        apply_gpu_clk_btn.add_css_class("eclipse-primary-btn")
-        apply_gpu_clk_btn.connect("clicked", self._on_apply_gpu_clock_limit)
+        # Slider 2: VRAM Clock Offset (GDDR7, P0)
+        init_mem = self._snap_step(max(-500, min(1500, self.cfg.gpu_mem_offset_mhz)), 50)
+        self._gpu_mem_scale, self._gpu_mem_val_lbl = self._make_gpu_slider(
+            gpu_sliders,
+            "Память (VRAM, P0)",
+            -500,
+            1500,
+            50,
+            init_mem,
+            self._format_mem_offset,
+            snap_step=50,
+        )
 
-        reset_gpu_clk_btn = Gtk.Button(label="Сбросить (Авто)")
-        reset_gpu_clk_btn.add_css_class("eclipse-pill-btn")
-        reset_gpu_clk_btn.connect("clicked", self._on_reset_gpu_clock_limit)
+        # Slider 3: Max GPU Clock (-lgc)
+        init_clk = self.cfg.gpu_max_clock_mhz if self.cfg.gpu_max_clock_mhz > 0 else 3090
+        self._gpu_clk_scale, self._gpu_clk_val_lbl = self._make_gpu_slider(
+            gpu_sliders,
+            "Потолок частоты (Max)",
+            600,
+            3090,
+            50,
+            max(600, min(3090, init_clk)),
+            self._format_max_clock,
+            snap_step=None,
+        )
 
-        gpu_pl_row.append(self._gpu_clk_scale)
-        gpu_pl_row.append(self._gpu_clk_val_lbl)
-        gpu_pl_row.append(apply_gpu_clk_btn)
-        gpu_pl_row.append(reset_gpu_clk_btn)
-        gpu_pl_card.append(gpu_pl_row)
+        gpu_pl_card.append(gpu_sliders)
+
+        gpu_footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        gpu_hint = Gtk.Label(
+            label="Настройки применяются вручную и действуют до перезагрузки",
+            xalign=0,
+            wrap=True,
+        )
+        gpu_hint.add_css_class("eclipse-subtitle")
+        gpu_hint.set_hexpand(True)
+
+        apply_gpu_btn = Gtk.Button(label="Применить настройки GPU")
+        apply_gpu_btn.add_css_class("eclipse-primary-btn")
+        apply_gpu_btn.connect("clicked", self._on_apply_gpu_tuning)
+
+        reset_gpu_btn = Gtk.Button(label="Сбросить в сток")
+        reset_gpu_btn.add_css_class("eclipse-pill-btn")
+        reset_gpu_btn.connect("clicked", self._on_reset_gpu_tuning)
+
+        gpu_footer.append(gpu_hint)
+        gpu_footer.append(apply_gpu_btn)
+        gpu_footer.append(reset_gpu_btn)
+        gpu_pl_card.append(gpu_footer)
 
         self._gpu_pl_info_lbl = Gtk.Label(label="Определение параметров GPU...", xalign=0, wrap=True)
         self._gpu_pl_info_lbl.add_css_class("eclipse-subtitle")
         gpu_pl_card.append(self._gpu_pl_info_lbl)
         page.append(gpu_pl_card)
+
+        # GPU WMI Power & Thermal Limits Card (ASUS WMI · Dynamic Boost)
+        gpu_wmi_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        gpu_wmi_card.add_css_class("eclipse-card")
+
+        gpu_wmi_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        gpu_wmi_title = Gtk.Label(
+            label="ЛИМИТЫ МОЩНОСТИ И ТЕМПЕРАТУРЫ GPU (ASUS WMI · DYNAMIC BOOST)",
+            xalign=0,
+        )
+        gpu_wmi_title.add_css_class("eclipse-card-title")
+        gpu_wmi_title.set_ellipsize(Pango.EllipsizeMode.END)
+        gpu_wmi_title.set_hexpand(True)
+        gpu_wmi_hdr.append(gpu_wmi_title)
+
+        for label, boost_w, temp_c, auto_turbo in (
+            ("Сток (75 °C)", 5, 75, False),
+            ("Баланс (83 °C)", 15, 83, False),
+            ("Макс. 100+ Вт (87 °C)", 25, 87, True),
+        ):
+            wb = Gtk.Button(label=label)
+            wb.add_css_class("eclipse-pill-btn")
+            wb.connect(
+                "clicked",
+                lambda _w, b=boost_w, t=temp_c, at=auto_turbo: self._set_gpu_wmi_sliders(b, t, at),
+            )
+            gpu_wmi_hdr.append(wb)
+        gpu_wmi_card.append(gpu_wmi_hdr)
+
+        gpu_wmi_sliders = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        gpu_wmi_sliders.set_homogeneous(True)
+
+        init_boost = max(5, min(25, self.cfg.gpu_dynamic_boost_w))
+        self._gpu_boost_scale, self._gpu_boost_val_lbl = self._make_gpu_slider(
+            gpu_wmi_sliders,
+            "Dynamic Boost GPU (ASUS WMI)",
+            5,
+            25,
+            1,
+            init_boost,
+            self._format_dynamic_boost,
+            snap_step=None,
+        )
+
+        init_temp = max(75, min(87, self.cfg.gpu_temp_target_c))
+        self._gpu_temp_scale, self._gpu_temp_val_lbl = self._make_gpu_slider(
+            gpu_wmi_sliders,
+            "Макс. температура GPU (T.Target)",
+            75,
+            87,
+            1,
+            init_temp,
+            self._format_temp_target,
+            snap_step=None,
+        )
+        gpu_wmi_card.append(gpu_wmi_sliders)
+
+        gpu_wmi_opts = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+
+        persist_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        persist_lbl = Gtk.Label(label="Сохранять после перезагрузки")
+        persist_lbl.add_css_class("eclipse-metric-label")
+        self._gpu_wmi_persist_switch = Gtk.Switch()
+        self._gpu_wmi_persist_switch.set_valign(Gtk.Align.CENTER)
+        self._gpu_wmi_persist_switch.set_active(self.cfg.gpu_wmi_persist_boot)
+        persist_box.append(persist_lbl)
+        persist_box.append(self._gpu_wmi_persist_switch)
+        gpu_wmi_opts.append(persist_box)
+
+        turbo_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        turbo_lbl = Gtk.Label(label="Профиль «Турбо» при применении")
+        turbo_lbl.add_css_class("eclipse-metric-label")
+        self._gpu_wmi_turbo_switch = Gtk.Switch()
+        self._gpu_wmi_turbo_switch.set_valign(Gtk.Align.CENTER)
+        self._gpu_wmi_turbo_switch.set_active(self.cfg.gpu_wmi_auto_turbo)
+        turbo_box.append(turbo_lbl)
+        turbo_box.append(self._gpu_wmi_turbo_switch)
+        gpu_wmi_opts.append(turbo_box)
+
+        gpu_wmi_spacer = Gtk.Box()
+        gpu_wmi_spacer.set_hexpand(True)
+        gpu_wmi_opts.append(gpu_wmi_spacer)
+
+        apply_wmi_btn = Gtk.Button(label="Применить лимиты GPU")
+        apply_wmi_btn.add_css_class("eclipse-primary-btn")
+        apply_wmi_btn.connect("clicked", self._on_apply_gpu_wmi_limits)
+
+        reset_wmi_btn = Gtk.Button(label="Сбросить лимиты")
+        reset_wmi_btn.add_css_class("eclipse-pill-btn")
+        reset_wmi_btn.connect("clicked", self._on_reset_gpu_wmi_limits)
+
+        gpu_wmi_opts.append(apply_wmi_btn)
+        gpu_wmi_opts.append(reset_wmi_btn)
+        gpu_wmi_card.append(gpu_wmi_opts)
+
+        self._gpu_wmi_info_lbl = Gtk.Label(
+            label="Определение лимитов мощности и температуры ASUS WMI...",
+            xalign=0,
+            wrap=True,
+        )
+        self._gpu_wmi_info_lbl.add_css_class("eclipse-subtitle")
+        gpu_wmi_card.append(self._gpu_wmi_info_lbl)
+        page.append(gpu_wmi_card)
 
         # Fan Curve Card
         fan_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -531,6 +716,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         fan_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         fan_title = Gtk.Label(label="РЕДАКТОР КРИВЫХ ВЕНТИЛЯТОРОВ (8 ТОЧЕК)", xalign=0)
         fan_title.add_css_class("eclipse-card-title")
+        fan_title.set_ellipsize(Pango.EllipsizeMode.END)
         fan_title.set_hexpand(True)
         fan_hdr.append(fan_title)
 
@@ -601,6 +787,7 @@ class EclipseWindow(Adw.ApplicationWindow):
         hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         lbl = Gtk.Label(label=title, xalign=0)
         lbl.add_css_class("eclipse-metric-label")
+        lbl.set_ellipsize(Pango.EllipsizeMode.END)
         lbl.set_hexpand(True)
         val_lbl = Gtk.Label(label=f"{initial} Вт", xalign=1)
         val_lbl.add_css_class("eclipse-metric-value")
@@ -621,14 +808,87 @@ class EclipseWindow(Adw.ApplicationWindow):
         self._sppt_scale.set_value(sppt)
         self._fppt_scale.set_value(fppt)
 
-    def _on_gpu_clk_slider_changed(self, scale: Gtk.Scale) -> None:
-        val = round(scale.get_value())
-        hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
-        self._gpu_clk_val_lbl.set_text("Авто (Макс)" if val >= hi else f"до {val} МГц")
+    @staticmethod
+    def _snap_step(val: float, step: int) -> int:
+        return int(round(val / step) * step)
 
-    def _set_gpu_clk_slider(self, mhz: int) -> None:
+    @staticmethod
+    def _format_core_offset(val: int) -> str:
+        if val == 0:
+            return "0 МГц (сток)"
+        return f"{val:+d} МГц"
+
+    @staticmethod
+    def _format_mem_offset(val: int) -> str:
+        if val == 0:
+            return "0 МГц (сток)"
+        if MEM_NVML_SCALE > 1:
+            return f"{val:+d} МГц ({val * MEM_NVML_SCALE:+d} MT/s)"
+        return f"{val:+d} МГц"
+
+    def _format_max_clock(self, val: int) -> str:
         hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
-        self._gpu_clk_scale.set_value(max(600, min(hi, mhz)))
+        return "Авто (Макс)" if val >= hi else f"до {val} МГц"
+
+    @staticmethod
+    def _format_dynamic_boost(val: int) -> str:
+        return f"+{val} Вт"
+
+    @staticmethod
+    def _format_temp_target(val: int) -> str:
+        return f"{val} °C (без сброса)" if val >= 87 else f"{val} °C"
+
+    def _set_gpu_wmi_sliders(self, boost_w: int, temp_c: int, auto_turbo: bool) -> None:
+        boost_clamped = max(self._gpu_wmi.dynamic_boost_min_w, min(self._gpu_wmi.dynamic_boost_max_w, boost_w))
+        temp_clamped = max(self._gpu_wmi.temp_target_min_c, min(self._gpu_wmi.temp_target_max_c, temp_c))
+        self._gpu_boost_scale.set_value(boost_clamped)
+        self._gpu_temp_scale.set_value(temp_clamped)
+        if auto_turbo:
+            self._gpu_wmi_turbo_switch.set_active(True)
+
+    def _make_gpu_slider(
+        self,
+        parent: Gtk.Box,
+        title: str,
+        lo: int,
+        hi: int,
+        step: int,
+        initial: int,
+        formatter: Callable[[int], str],
+        snap_step: Optional[int] = None,
+    ) -> tuple[Gtk.Scale, Gtk.Label]:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        lbl = Gtk.Label(label=title, xalign=0)
+        lbl.add_css_class("eclipse-metric-label")
+        lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        lbl.set_hexpand(True)
+        val_lbl = Gtk.Label(label=formatter(initial), xalign=1)
+        val_lbl.add_css_class("eclipse-metric-value")
+        hdr.append(lbl)
+        hdr.append(val_lbl)
+
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step)
+        scale.set_value(max(lo, min(hi, initial)))
+
+        def _on_changed(s: Gtk.Scale) -> None:
+            raw = s.get_value()
+            v = self._snap_step(raw, snap_step) if snap_step else round(raw)
+            val_lbl.set_text(formatter(v))
+
+        scale.connect("value-changed", _on_changed)
+
+        box.append(hdr)
+        box.append(scale)
+        parent.append(box)
+        return scale, val_lbl
+
+    def _set_gpu_tuning_sliders(self, core_mhz: int, mem_mhz: int, cap_mhz: Optional[int]) -> None:
+        hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
+        target_clk = hi if cap_mhz is None else max(600, min(hi, cap_mhz))
+        self._gpu_core_scale.set_value(core_mhz)
+        self._gpu_mem_scale.set_value(mem_mhz)
+        self._gpu_clk_scale.set_value(target_clk)
 
     # =========================================================================
     # Страница 3: Подсветка и темы
@@ -665,15 +925,15 @@ class EclipseWindow(Adw.ApplicationWindow):
             self._aura_mode_btns[mode_id] = b
         aura_card.append(eff_row)
 
-        ctrl_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        color_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
         c1_lbl = Gtk.Label(label="Цвет:")
         c1_lbl.add_css_class("eclipse-metric-label")
         self._color1_btn = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
         self._color1_btn.set_rgba(_rgba_from_hex(self.cfg.aura_color))
         self._color1_btn.connect("notify::rgba", self._on_aura_color_changed)
-        ctrl_row.append(c1_lbl)
-        ctrl_row.append(self._color1_btn)
+        color_row.append(c1_lbl)
+        color_row.append(self._color1_btn)
 
         for sw_hex in ("F20D2F", "38BDF8", "8B5CF6", "10B981", "F59E0B", "FFFFFF"):
             sw_btn = Gtk.Button()
@@ -684,41 +944,49 @@ class EclipseWindow(Adw.ApplicationWindow):
             dot.set_draw_func(lambda _a, cr, w, h, hx=sw_hex: self._draw_color_dot(cr, w, h, hx))
             sw_btn.set_child(dot)
             sw_btn.connect("clicked", lambda _w, hx=sw_hex: self._on_pick_quick_color(hx))
-            ctrl_row.append(sw_btn)
+            color_row.append(sw_btn)
+
+        color_spacer = Gtk.Box()
+        color_spacer.set_hexpand(True)
+        color_row.append(color_spacer)
+
+        apply_aura = Gtk.Button(label="Применить подсветку")
+        apply_aura.add_css_class("eclipse-primary-btn")
+        apply_aura.connect("clicked", self._on_apply_aura)
+        color_row.append(apply_aura)
+        aura_card.append(color_row)
+
+        opt_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
         sp_lbl = Gtk.Label(label="Скорость:")
         sp_lbl.add_css_class("eclipse-metric-label")
-        ctrl_row.append(sp_lbl)
+        opt_row.append(sp_lbl)
 
         self._aura_speed_btns: dict[str, Gtk.Button] = {}
         for spd_id, spd_lbl in (("low", "Медл."), ("med", "Средн."), ("high", "Быстро")):
             sb = Gtk.Button(label=spd_lbl)
             sb.add_css_class("eclipse-pill-btn")
             sb.connect("clicked", lambda _w, s=spd_id: self._on_set_aura_speed(s))
-            ctrl_row.append(sb)
+            opt_row.append(sb)
             self._aura_speed_btns[spd_id] = sb
+
+        opt_spacer = Gtk.Box()
+        opt_spacer.set_hexpand(True)
+        opt_row.append(opt_spacer)
 
         br_lbl = Gtk.Label(label="Яркость:")
         br_lbl.add_css_class("eclipse-metric-label")
-        ctrl_row.append(br_lbl)
+        opt_row.append(br_lbl)
 
         self._kbd_br_btns: dict[str, Gtk.Button] = {}
         for lvl, lvl_ru in (("off", "Выкл"), ("low", "Низк."), ("med", "Средн."), ("high", "Макс")):
             b = Gtk.Button(label=lvl_ru)
             b.add_css_class("eclipse-pill-btn")
             b.connect("clicked", lambda _w, l=lvl: self._on_set_kbd_brightness(l))
-            ctrl_row.append(b)
+            opt_row.append(b)
             self._kbd_br_btns[lvl] = b
 
-        spacer = Gtk.Box()
-        spacer.set_hexpand(True)
-        ctrl_row.append(spacer)
-
-        apply_aura = Gtk.Button(label="Применить подсветку")
-        apply_aura.add_css_class("eclipse-primary-btn")
-        apply_aura.connect("clicked", self._on_apply_aura)
-        ctrl_row.append(apply_aura)
-        aura_card.append(ctrl_row)
+        aura_card.append(opt_row)
 
         self._kbd_preview = KeyboardPreview()
         self._kbd_preview.update_aura(
@@ -869,8 +1137,8 @@ class EclipseWindow(Adw.ApplicationWindow):
             label=(
                 "Профили питания, режимы GPU, кривые вентиляторов, лимит батареи, герцовка и статичная подсветка работают "
                 "без прав root через службу asusd. Повышение прав (pkexec) требуется только для лимитов мощности CPU (ryzenadj), "
-                "лимита мощности GPU (nvidia-smi) и анимированных режимов подсветки TUF (kbd_rgb_mode). Включите помощник ниже, "
-                "чтобы применять эти настройки без постоянного ввода пароля."
+                "андервольтинга и частот GPU (eclipse-gpu-tune / nvidia-smi) и анимированных режимов подсветки TUF (kbd_rgb_mode). "
+                "Включите помощник ниже, чтобы применять эти настройки без постоянного ввода пароля."
             ),
             xalign=0,
             wrap=True,
@@ -933,6 +1201,514 @@ class EclipseWindow(Adw.ApplicationWindow):
         return page
 
     # =========================================================================
+    # Страница: Профиль (ручной выбор игровых и повседневных профилей)
+    # =========================================================================
+
+    def _build_profiles_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.set_margin_top(16)
+        page.set_margin_bottom(16)
+        page.set_margin_start(18)
+        page.set_margin_end(18)
+
+        # Header / Status Card
+        hdr_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        hdr_card.add_css_class("eclipse-card")
+
+        hdr_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hdr_title = Gtk.Label(
+            label="ПРОФИЛИ ПРОИЗВОДИТЕЛЬНОСТИ (РУЧНОЙ ВЫБОР)",
+            xalign=0,
+        )
+        hdr_title.add_css_class("eclipse-card-title")
+        hdr_title.set_hexpand(True)
+        hdr_row.append(hdr_title)
+
+        new_btn = Gtk.Button(label="+ Новый профиль")
+        new_btn.add_css_class("eclipse-pill-btn")
+        new_btn.connect("clicked", self._on_new_profile)
+        hdr_row.append(new_btn)
+
+        save_cur_btn = Gtk.Button(label="Сохранить текущие настройки")
+        save_cur_btn.add_css_class("eclipse-pill-btn")
+        save_cur_btn.connect("clicked", self._on_save_current_as_profile)
+        hdr_row.append(save_cur_btn)
+        hdr_card.append(hdr_row)
+
+        self._profiles_status_lbl = Gtk.Label(
+            label=self._format_profiles_status_text(),
+            xalign=0,
+            wrap=True,
+        )
+        self._profiles_status_lbl.add_css_class("eclipse-subtitle")
+        hdr_card.append(self._profiles_status_lbl)
+
+        self._profiles_eac_lbl = Gtk.Label(
+            label=(
+                "Обнаружено ядро EAC — лимиты CPU (ryzenadj) недоступны и автоматически "
+                "пропускаются; GPU, профиль ASUS, вентиляторы и экран применяются полностью"
+            ),
+            xalign=0,
+            wrap=True,
+        )
+        self._profiles_eac_lbl.add_css_class("eclipse-badge")
+        self._profiles_eac_lbl.set_visible(self.hw.is_eac_locked_kernel())
+        hdr_card.append(self._profiles_eac_lbl)
+        page.append(hdr_card)
+
+        # Profiles Grid
+        self._profiles_flow = Gtk.FlowBox()
+        self._profiles_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._profiles_flow.set_max_children_per_line(2)
+        self._profiles_flow.set_min_children_per_line(1)
+        self._profiles_flow.set_homogeneous(True)
+        self._profiles_flow.set_column_spacing(12)
+        self._profiles_flow.set_row_spacing(12)
+        page.append(self._profiles_flow)
+
+        # Profile Editor Card
+        ed_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        ed_card.add_css_class("eclipse-card")
+
+        self._prof_editor_title_lbl = Gtk.Label(label="РЕДАКТОР ПРОФИЛЯ", xalign=0)
+        self._prof_editor_title_lbl.add_css_class("eclipse-card-title")
+        ed_card.append(self._prof_editor_title_lbl)
+
+        # Name & Description
+        meta_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        name_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        name_lbl = Gtk.Label(label="Название", xalign=0)
+        name_lbl.add_css_class("eclipse-metric-label")
+        self._prof_name_entry = Gtk.Entry()
+        self._prof_name_entry.set_width_chars(26)
+        name_box.append(name_lbl)
+        name_box.append(self._prof_name_entry)
+        meta_row.append(name_box)
+
+        desc_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        desc_box.set_hexpand(True)
+        desc_lbl = Gtk.Label(label="Описание", xalign=0)
+        desc_lbl.add_css_class("eclipse-metric-label")
+        self._prof_desc_entry = Gtk.Entry()
+        self._prof_desc_entry.set_hexpand(True)
+        desc_box.append(desc_lbl)
+        desc_box.append(self._prof_desc_entry)
+        meta_row.append(desc_box)
+        ed_card.append(meta_row)
+
+        # ASUS Profile selector
+        asus_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        asus_lbl = Gtk.Label(label="Профиль ASUS:", xalign=0)
+        asus_lbl.add_css_class("eclipse-metric-label")
+        asus_lbl.set_size_request(130, -1)
+        asus_row.append(asus_lbl)
+
+        self._prof_asus_btns: dict[str, Gtk.Button] = {}
+        for pname, plabel in (("Silent", "Тихий"), ("Balanced", "Баланс"), ("Turbo", "Турбо")):
+            b = Gtk.Button(label=plabel)
+            b.add_css_class("eclipse-pill-btn")
+            b.connect("clicked", lambda _w, p=pname: self._on_prof_editor_set_asus(p))
+            asus_row.append(b)
+            self._prof_asus_btns[pname] = b
+        ed_card.append(asus_row)
+
+        # CPU TDP block
+        cpu_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self._prof_cpu_switch = Gtk.Switch()
+        self._prof_cpu_switch.set_valign(Gtk.Align.CENTER)
+        cpu_sw_lbl = Gtk.Label(label="Применять лимиты CPU (ryzenadj)", xalign=0)
+        cpu_sw_lbl.add_css_class("eclipse-metric-label")
+        cpu_eac_hint = Gtk.Label(label="(отключите для игр с EAC, например Fortnite)", xalign=0)
+        cpu_eac_hint.add_css_class("eclipse-subtitle")
+        cpu_hdr.append(self._prof_cpu_switch)
+        cpu_hdr.append(cpu_sw_lbl)
+        cpu_hdr.append(cpu_eac_hint)
+        ed_card.append(cpu_hdr)
+
+        self._prof_cpu_spins_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        self._prof_spl_spin = self._make_profile_spin(self._prof_cpu_spins_box, "SPL (Вт)", 15, 80, 1, 45)
+        self._prof_sppt_spin = self._make_profile_spin(self._prof_cpu_spins_box, "sPPT (Вт)", 15, 90, 1, 60)
+        self._prof_fppt_spin = self._make_profile_spin(self._prof_cpu_spins_box, "fPPT (Вт)", 15, 100, 1, 75)
+        self._prof_cpu_switch.connect(
+            "notify::active", lambda sw, _p: self._prof_cpu_spins_box.set_sensitive(sw.get_active())
+        )
+        ed_card.append(self._prof_cpu_spins_box)
+
+        # GPU NVML block
+        nvml_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self._prof_gpu_nvml_switch = Gtk.Switch()
+        self._prof_gpu_nvml_switch.set_valign(Gtk.Align.CENTER)
+        nvml_sw_lbl = Gtk.Label(label="Применять оффсеты и потолок частоты GPU (NVML)", xalign=0)
+        nvml_sw_lbl.add_css_class("eclipse-metric-label")
+        nvml_hdr.append(self._prof_gpu_nvml_switch)
+        nvml_hdr.append(nvml_sw_lbl)
+        ed_card.append(nvml_hdr)
+
+        self._prof_gpu_nvml_spins_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        self._prof_core_spin = self._make_profile_spin(
+            self._prof_gpu_nvml_spins_box, "Ядро (МГц)", -300, 400, 15, 0
+        )
+        self._prof_mem_spin = self._make_profile_spin(
+            self._prof_gpu_nvml_spins_box, "Память (МГц, ×2 MT/s)", -500, 1500, 50, 0
+        )
+        self._prof_clk_spin = self._make_profile_spin(
+            self._prof_gpu_nvml_spins_box, "Потолок (0 = Авто)", 0, 3090, 50, 0
+        )
+        self._prof_gpu_nvml_switch.connect(
+            "notify::active",
+            lambda sw, _p: self._prof_gpu_nvml_spins_box.set_sensitive(sw.get_active()),
+        )
+        ed_card.append(self._prof_gpu_nvml_spins_box)
+
+        # GPU WMI block
+        wmi_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self._prof_gpu_wmi_switch = Gtk.Switch()
+        self._prof_gpu_wmi_switch.set_valign(Gtk.Align.CENTER)
+        wmi_sw_lbl = Gtk.Label(label="Применять Dynamic Boost и T.Target (ASUS WMI)", xalign=0)
+        wmi_sw_lbl.add_css_class("eclipse-metric-label")
+        wmi_hint = Gtk.Label(label="(не перезаписывает автозагрузку лимитов)", xalign=0)
+        wmi_hint.add_css_class("eclipse-subtitle")
+        wmi_hdr.append(self._prof_gpu_wmi_switch)
+        wmi_hdr.append(wmi_sw_lbl)
+        wmi_hdr.append(wmi_hint)
+        ed_card.append(wmi_hdr)
+
+        self._prof_gpu_wmi_spins_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        self._prof_boost_spin = self._make_profile_spin(
+            self._prof_gpu_wmi_spins_box, "Dynamic Boost (Вт)", 5, 25, 1, 5
+        )
+        self._prof_temp_spin = self._make_profile_spin(
+            self._prof_gpu_wmi_spins_box, "Макс. темп. (°C)", 75, 87, 1, 75
+        )
+        self._prof_gpu_wmi_switch.connect(
+            "notify::active",
+            lambda sw, _p: self._prof_gpu_wmi_spins_box.set_sensitive(sw.get_active()),
+        )
+        ed_card.append(self._prof_gpu_wmi_spins_box)
+
+        # Fans selector
+        fan_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        fan_lbl = Gtk.Label(label="Вентиляторы:", xalign=0)
+        fan_lbl.add_css_class("eclipse-metric-label")
+        fan_lbl.set_size_request(130, -1)
+        fan_row.append(fan_lbl)
+
+        self._prof_fan_btns: dict[str, Gtk.Button] = {}
+        for fkey, flabel in (
+            ("keep", "Не менять"),
+            ("default", "Заводские"),
+            ("quiet", "Тихая"),
+            ("balanced", "Баланс"),
+            ("max_cooling", "Макс. охл."),
+        ):
+            b = Gtk.Button(label=flabel)
+            b.add_css_class("eclipse-pill-btn")
+            b.connect("clicked", lambda _w, fk=fkey: self._on_prof_editor_set_fan(fk))
+            fan_row.append(b)
+            self._prof_fan_btns[fkey] = b
+        ed_card.append(fan_row)
+
+        # Display & Overdrive selectors
+        disp_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+
+        hz_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        hz_lbl = Gtk.Label(label="Частота экрана:", xalign=0)
+        hz_lbl.add_css_class("eclipse-metric-label")
+        hz_lbl.set_size_request(130, -1)
+        hz_box.append(hz_lbl)
+        self._prof_disp_btns: dict[str, Gtk.Button] = {}
+        for dkey, dlabel in (("keep", "Не менять"), ("max", "Макс. Гц"), ("min", "Мин. Гц")):
+            b = Gtk.Button(label=dlabel)
+            b.add_css_class("eclipse-pill-btn")
+            b.connect("clicked", lambda _w, dk=dkey: self._on_prof_editor_set_disp(dk))
+            hz_box.append(b)
+            self._prof_disp_btns[dkey] = b
+        disp_row.append(hz_box)
+
+        od_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        od_lbl = Gtk.Label(label="Overdrive:", xalign=0)
+        od_lbl.add_css_class("eclipse-metric-label")
+        od_box.append(od_lbl)
+        self._prof_od_btns: dict[Optional[bool], Gtk.Button] = {}
+        for okey, olabel in ((None, "Не менять"), (True, "Вкл"), (False, "Выкл")):
+            b = Gtk.Button(label=olabel)
+            b.add_css_class("eclipse-pill-btn")
+            b.connect("clicked", lambda _w, ok=okey: self._on_prof_editor_set_od(ok))
+            od_box.append(b)
+            self._prof_od_btns[okey] = b
+        disp_row.append(od_box)
+        ed_card.append(disp_row)
+
+        # Editor actions
+        ed_footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self._prof_reset_btn = Gtk.Button(label="Сбросить к заводским")
+        self._prof_reset_btn.add_css_class("eclipse-pill-btn")
+        self._prof_reset_btn.connect("clicked", self._on_reset_or_delete_profile)
+
+        self._prof_delete_btn = Gtk.Button(label="Удалить профиль")
+        self._prof_delete_btn.add_css_class("eclipse-pill-btn")
+        self._prof_delete_btn.connect("clicked", self._on_reset_or_delete_profile)
+
+        ed_spacer = Gtk.Box()
+        ed_spacer.set_hexpand(True)
+
+        save_btn = Gtk.Button(label="Сохранить")
+        save_btn.add_css_class("eclipse-pill-btn")
+        save_btn.connect("clicked", lambda _b: self._on_save_profile(apply_after=False))
+
+        save_apply_btn = Gtk.Button(label="Сохранить и применить")
+        save_apply_btn.add_css_class("eclipse-primary-btn")
+        save_apply_btn.connect("clicked", lambda _b: self._on_save_profile(apply_after=True))
+
+        ed_footer.append(self._prof_reset_btn)
+        ed_footer.append(self._prof_delete_btn)
+        ed_footer.append(ed_spacer)
+        ed_footer.append(save_btn)
+        ed_footer.append(save_apply_btn)
+        ed_card.append(ed_footer)
+        page.append(ed_card)
+
+        self._rebuild_profile_cards()
+        if self._editing_profile_id:
+            self._load_profile_into_editor(self._editing_profile_id)
+        return page
+
+    @staticmethod
+    def _make_profile_spin(
+        parent: Gtk.Box, title: str, lo: int, hi: int, step: int, initial: int
+    ) -> Gtk.SpinButton:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        lbl = Gtk.Label(label=title, xalign=0)
+        lbl.add_css_class("eclipse-metric-label")
+        spin = Gtk.SpinButton.new_with_range(lo, hi, step)
+        spin.set_value(max(lo, min(hi, initial)))
+        spin.set_numeric(True)
+        box.append(lbl)
+        box.append(spin)
+        parent.append(box)
+        return spin
+
+    def _find_profile(self, profile_id: Optional[str]) -> Optional[GameProfile]:
+        if not profile_id:
+            return None
+        for p in self._profiles:
+            if p.id == profile_id:
+                return p
+        return None
+
+    def _format_profiles_status_text(self) -> str:
+        if self._last_profile_summary:
+            return self._last_profile_summary
+        active = self._find_profile(self.cfg.active_profile_id)
+        if active is not None:
+            return f"Последний выбранный профиль: «{active.name}» (автоматическое переключение отключено)"
+        return "Выберите профиль ниже и нажмите «Применить» (автоматическое переключение отключено)"
+
+    def _rebuild_profile_cards(self) -> None:
+        while child := self._profiles_flow.get_first_child():
+            self._profiles_flow.remove(child)
+        self._profile_cards.clear()
+
+        asus_ru = {"Silent": "Тихий", "Balanced": "Баланс", "Turbo": "Турбо"}
+        fan_ru = {
+            "keep": "Без изм.",
+            "default": "Заводские",
+            "quiet": "Тихая",
+            "balanced": "Баланс",
+            "max_cooling": "Макс. охл.",
+        }
+        disp_ru = {"keep": "Без изм.", "max": "Макс. Гц", "min": "Мин. Гц"}
+
+        for prof in self._profiles:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.add_css_class("theme-swatch-card")
+            card.set_hexpand(True)
+            is_active = prof.id == self.cfg.active_profile_id
+            if is_active:
+                card.add_css_class("active")
+
+            # Title + badges
+            top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            title = Gtk.Label(label=prof.name, xalign=0, wrap=True)
+            title.add_css_class("eclipse-card-title")
+            title.set_hexpand(True)
+            top.append(title)
+
+            if is_active:
+                act_badge = Gtk.Label(label="Активен")
+                act_badge.add_css_class("eclipse-badge")
+                act_badge.add_css_class("eclipse-badge-accent")
+                top.append(act_badge)
+
+            if not prof.apply_cpu_tdp:
+                eac_badge = Gtk.Label(label="EAC-совм.")
+                eac_badge.add_css_class("eclipse-badge")
+                top.append(eac_badge)
+
+            mode_badge = Gtk.Label(label=asus_ru.get(prof.asus_profile, prof.asus_profile))
+            mode_badge.add_css_class("eclipse-badge")
+            top.append(mode_badge)
+            card.append(top)
+
+            if prof.description:
+                desc = Gtk.Label(label=prof.description, xalign=0, wrap=True)
+                desc.add_css_class("eclipse-subtitle")
+                card.append(desc)
+
+            # Summary line
+            summary_parts: list[str] = []
+            if prof.apply_cpu_tdp:
+                summary_parts.append(f"CPU: {prof.tdp_spl}/{prof.tdp_sppt}/{prof.tdp_fppt} Вт")
+            else:
+                summary_parts.append("CPU: авто (EAC)")
+
+            if prof.apply_gpu_tuning:
+                clk_txt = "Авто" if prof.gpu_max_clock_mhz <= 0 else f"{prof.gpu_max_clock_mhz} МГц"
+                summary_parts.append(
+                    f"GPU: {prof.gpu_clock_offset_mhz:+d}/{prof.gpu_mem_offset_mhz:+d} МГц ({clk_txt})"
+                )
+            else:
+                summary_parts.append("GPU NVML: без изм.")
+
+            if prof.apply_gpu_wmi:
+                summary_parts.append(f"Boost +{prof.gpu_dynamic_boost_w} Вт · {prof.gpu_temp_target_c} °C")
+            else:
+                summary_parts.append("Boost: без изм.")
+
+            summary_parts.append(f"Вент.: {fan_ru.get(prof.fan_preset, prof.fan_preset)}")
+
+            disp_parts = [f"Экран: {disp_ru.get(prof.display_refresh_mode, prof.display_refresh_mode)}"]
+            if prof.panel_overdrive is not None:
+                disp_parts.append(f"OD {'Вкл' if prof.panel_overdrive else 'Выкл'}")
+            summary_parts.append(" · ".join(disp_parts))
+
+            spec_lbl = Gtk.Label(label=" · ".join(summary_parts), xalign=0, wrap=True)
+            spec_lbl.add_css_class("eclipse-subtitle")
+            card.append(spec_lbl)
+
+            spacer = Gtk.Box()
+            spacer.set_vexpand(True)
+            card.append(spacer)
+
+            # Actions
+            btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            apply_btn = Gtk.Button(label="Применить")
+            apply_btn.add_css_class("eclipse-primary-btn")
+            apply_btn.connect("clicked", lambda _w, pid=prof.id: self._on_apply_game_profile(pid))
+
+            edit_btn = Gtk.Button(label="Настроить")
+            edit_btn.add_css_class("eclipse-pill-btn")
+            edit_btn.connect("clicked", lambda _w, pid=prof.id: self._load_profile_into_editor(pid))
+
+            btn_row.append(apply_btn)
+            btn_row.append(edit_btn)
+            card.append(btn_row)
+
+            self._profiles_flow.append(card)
+            self._profile_cards[prof.id] = card
+
+    def _refresh_prof_editor_pills(self) -> None:
+        for k, btn in self._prof_asus_btns.items():
+            btn.add_css_class("active") if k == self._prof_editor_asus else btn.remove_css_class("active")
+        for k, btn in self._prof_fan_btns.items():
+            btn.add_css_class("active") if k == self._prof_editor_fan else btn.remove_css_class("active")
+        for k, btn in self._prof_disp_btns.items():
+            btn.add_css_class("active") if k == self._prof_editor_disp else btn.remove_css_class("active")
+        for k, btn in self._prof_od_btns.items():
+            btn.add_css_class("active") if k == self._prof_editor_od else btn.remove_css_class("active")
+
+    def _on_prof_editor_set_asus(self, pname: str) -> None:
+        self._prof_editor_asus = pname
+        self._refresh_prof_editor_pills()
+
+    def _on_prof_editor_set_fan(self, fkey: str) -> None:
+        self._prof_editor_fan = fkey
+        self._refresh_prof_editor_pills()
+
+    def _on_prof_editor_set_disp(self, dkey: str) -> None:
+        self._prof_editor_disp = dkey
+        self._refresh_prof_editor_pills()
+
+    def _on_prof_editor_set_od(self, okey: Optional[bool]) -> None:
+        self._prof_editor_od = okey
+        self._refresh_prof_editor_pills()
+
+    def _load_profile_into_editor(self, profile_id: str) -> None:
+        prof = self._find_profile(profile_id)
+        if prof is None:
+            return
+        self._editing_profile_id = prof.id
+        self._prof_editor_title_lbl.set_text(f"РЕДАКТОР ПРОФИЛЯ: {prof.name.upper()}")
+        self._prof_name_entry.set_text(prof.name)
+        self._prof_desc_entry.set_text(prof.description)
+
+        self._prof_editor_asus = prof.asus_profile
+        self._prof_editor_fan = prof.fan_preset
+        self._prof_editor_disp = prof.display_refresh_mode
+        self._prof_editor_od = prof.panel_overdrive
+        self._refresh_prof_editor_pills()
+
+        self._prof_cpu_switch.set_active(prof.apply_cpu_tdp)
+        self._prof_cpu_spins_box.set_sensitive(prof.apply_cpu_tdp)
+        self._prof_spl_spin.set_value(prof.tdp_spl)
+        self._prof_sppt_spin.set_value(prof.tdp_sppt)
+        self._prof_fppt_spin.set_value(prof.tdp_fppt)
+
+        self._prof_gpu_nvml_switch.set_active(prof.apply_gpu_tuning)
+        self._prof_gpu_nvml_spins_box.set_sensitive(prof.apply_gpu_tuning)
+        self._prof_core_spin.set_value(prof.gpu_clock_offset_mhz)
+        self._prof_mem_spin.set_value(prof.gpu_mem_offset_mhz)
+        self._prof_clk_spin.set_value(prof.gpu_max_clock_mhz)
+
+        self._prof_gpu_wmi_switch.set_active(prof.apply_gpu_wmi)
+        self._prof_gpu_wmi_spins_box.set_sensitive(prof.apply_gpu_wmi)
+        self._prof_boost_spin.set_value(prof.gpu_dynamic_boost_w)
+        self._prof_temp_spin.set_value(prof.gpu_temp_target_c)
+
+        self._prof_reset_btn.set_visible(prof.builtin)
+        self._prof_delete_btn.set_visible(not prof.builtin)
+
+    def _read_profile_from_editor(self) -> Optional[GameProfile]:
+        current = self._find_profile(self._editing_profile_id)
+        if current is None:
+            return None
+        name = self._prof_name_entry.get_text().strip() or current.name
+        desc = self._prof_desc_entry.get_text().strip()
+
+        spl = int(round(self._prof_spl_spin.get_value()))
+        sppt = max(spl, int(round(self._prof_sppt_spin.get_value())))
+        fppt = max(sppt, int(round(self._prof_fppt_spin.get_value())))
+
+        core = self._snap_step(self._prof_core_spin.get_value(), 15)
+        core = max(-300, min(400, core))
+        mem = self._snap_step(self._prof_mem_spin.get_value(), 50)
+        mem = max(-500, min(1500, mem))
+        raw_clk = int(round(self._prof_clk_spin.get_value()))
+        max_clk = 0 if raw_clk <= 0 else max(600, min(3090, raw_clk))
+
+        return GameProfile(
+            id=current.id,
+            name=name,
+            description=desc,
+            builtin=current.builtin,
+            asus_profile=self._prof_editor_asus,
+            apply_cpu_tdp=self._prof_cpu_switch.get_active(),
+            tdp_spl=spl,
+            tdp_sppt=sppt,
+            tdp_fppt=fppt,
+            apply_gpu_tuning=self._prof_gpu_nvml_switch.get_active(),
+            gpu_clock_offset_mhz=core,
+            gpu_mem_offset_mhz=mem,
+            gpu_max_clock_mhz=max_clk,
+            apply_gpu_wmi=self._prof_gpu_wmi_switch.get_active(),
+            gpu_dynamic_boost_w=max(5, min(25, int(round(self._prof_boost_spin.get_value())))),
+            gpu_temp_target_c=max(75, min(87, int(round(self._prof_temp_spin.get_value())))),
+            fan_preset=self._prof_editor_fan,
+            display_refresh_mode=self._prof_editor_disp,
+            panel_overdrive=self._prof_editor_od,
+        )
+
+    # =========================================================================
     # Theme & State Sync
     # =========================================================================
 
@@ -962,6 +1738,7 @@ class EclipseWindow(Adw.ApplicationWindow):
 
     def _set_status(self, msg: str) -> None:
         self._status_lbl.set_text(msg)
+        self._status_lbl.set_tooltip_text(msg)
 
     def _run_async(self, fn: Callable[[], object], on_done: Optional[Callable[[object], None]] = None) -> None:
         def _worker() -> None:
@@ -979,7 +1756,9 @@ class EclipseWindow(Adw.ApplicationWindow):
             priv = self.hw.get_privilege_status()
             gpu_pl = self.hw.get_gpu_power_limits()
             gpu_clk = self.hw.get_gpu_clock_info()
-            return sys_info, ctrl, curves, priv, gpu_pl, gpu_clk
+            gpu_tune = self.hw.get_gpu_tuning_info(allow_wake=False)
+            gpu_wmi = self.hw.get_gpu_wmi_limits()
+            return sys_info, ctrl, curves, priv, gpu_pl, gpu_clk, gpu_tune, gpu_wmi
 
         def _apply(res) -> None:
             sys_info: SystemInfo
@@ -988,36 +1767,114 @@ class EclipseWindow(Adw.ApplicationWindow):
             priv: dict[str, bool]
             gpu_pl: GpuPowerLimits
             gpu_clk: GpuClockInfo
-            sys_info, ctrl, curves, priv, gpu_pl, gpu_clk = res
+            gpu_tune: GpuTuningInfo
+            gpu_wmi: GpuWmiLimits
+            sys_info, ctrl, curves, priv, gpu_pl, gpu_clk, gpu_tune, gpu_wmi = res
 
-            self._sys_lbl.set_text(f"{sys_info.product_name} · {sys_info.cpu_model}")
+            self._sys_info = sys_info
+            sys_text = f"{sys_info.product_name} · {sys_info.cpu_model}"
+            self._sys_lbl.set_text(sys_text)
+            self._sys_lbl.set_tooltip_text(sys_text)
             self._apply_control_state(ctrl)
             self._selected_fan_profile = ctrl.profile_ui
             self._fan_curves_cache = curves
             self._refresh_fan_selector_styles()
             self._load_fan_editor_from_cache()
             self._update_privilege_ui(priv, sys_info)
-            self._update_gpu_power_ui(gpu_pl, gpu_clk)
+            self._update_gpu_power_ui(gpu_pl, gpu_clk, gpu_tune, sync_sliders=True)
+            self._update_gpu_wmi_ui(gpu_wmi, gpu_pl, sync_sliders=True)
 
         self._run_async(_fetch, _apply)
         self._peripherals.refresh()
 
-    def _update_gpu_power_ui(self, gpu_pl: GpuPowerLimits, gpu_clk: Optional[GpuClockInfo] = None) -> None:
+    def _update_gpu_power_ui(
+        self,
+        gpu_pl: GpuPowerLimits,
+        gpu_clk: Optional[GpuClockInfo] = None,
+        gpu_tune: Optional[GpuTuningInfo] = None,
+        sync_sliders: bool = False,
+    ) -> None:
         self._gpu_limits = gpu_pl
+        if gpu_tune is not None:
+            self._gpu_tuning = gpu_tune
         if gpu_clk is not None:
             self._gpu_clock = gpu_clk
-            if gpu_clk.available:
+            if gpu_clk.available and sync_sliders:
                 self._gpu_clk_scale.set_range(600, gpu_clk.max_mhz)
                 target = self.cfg.gpu_max_clock_mhz if self.cfg.gpu_max_clock_mhz > 0 else gpu_clk.max_mhz
                 self._gpu_clk_scale.set_value(max(600, min(gpu_clk.max_mhz, target)))
-        if gpu_pl.available:
-            clk_txt = f" · Макс. частота: {self._gpu_clock.max_mhz} МГц" if self._gpu_clock.available else ""
-            self._gpu_pl_info_lbl.set_text(
-                f"Потолок TGP: {gpu_pl.current_w} Вт (база {gpu_pl.default_w} Вт, макс. {gpu_pl.max_w} Вт — "
-                f"управляется профилем и nvidia-powerd){clk_txt}"
+                self._gpu_clk_val_lbl.set_text(self._format_max_clock(round(self._gpu_clk_scale.get_value())))
+
+        parts: list[str] = []
+        if self._gpu_tuning.available:
+            mem_ui = (
+                round(self._gpu_tuning.mem_offset_nvml / MEM_NVML_SCALE)
+                if MEM_NVML_SCALE > 1
+                else self._gpu_tuning.mem_offset_nvml
             )
+            mem_str = (
+                f"{mem_ui:+d} МГц ({self._gpu_tuning.mem_offset_nvml:+d} MT/s)"
+                if MEM_NVML_SCALE > 1 and mem_ui != 0
+                else f"{mem_ui:+d} МГц"
+            )
+            parts.append(f"Офсет ядра: {self._gpu_tuning.core_offset_mhz:+d} МГц")
+            parts.append(f"Память: {mem_str}")
+
+        if gpu_pl.available:
+            parts.append(f"TGP: {gpu_pl.current_w} Вт ({gpu_pl.default_w}–{gpu_pl.max_w} Вт)")
+        if self._gpu_clock.available:
+            parts.append(f"Макс. частота: {self._gpu_clock.max_mhz} МГц")
+
+        if parts:
+            self._gpu_pl_info_lbl.set_text(" · ".join(parts))
         else:
-            self._gpu_pl_info_lbl.set_text("dGPU спит или недоступна — управление частотой появится при активной видеокарте")
+            self._gpu_pl_info_lbl.set_text(
+                "dGPU спит или недоступна — управление частотой и андервольтингом появится при активной видеокарте"
+            )
+
+    def _update_gpu_wmi_ui(
+        self,
+        gpu_wmi: GpuWmiLimits,
+        gpu_pl: Optional[GpuPowerLimits] = None,
+        sync_sliders: bool = False,
+    ) -> None:
+        self._gpu_wmi = gpu_wmi
+        if sync_sliders and gpu_wmi.available:
+            self._gpu_boost_scale.set_range(gpu_wmi.dynamic_boost_min_w, gpu_wmi.dynamic_boost_max_w)
+            self._gpu_boost_scale.set_value(
+                max(gpu_wmi.dynamic_boost_min_w, min(gpu_wmi.dynamic_boost_max_w, gpu_wmi.dynamic_boost_w))
+            )
+            self._gpu_boost_val_lbl.set_text(
+                self._format_dynamic_boost(round(self._gpu_boost_scale.get_value()))
+            )
+            self._gpu_temp_scale.set_range(gpu_wmi.temp_target_min_c, gpu_wmi.temp_target_max_c)
+            self._gpu_temp_scale.set_value(
+                max(gpu_wmi.temp_target_min_c, min(gpu_wmi.temp_target_max_c, gpu_wmi.temp_target_c))
+            )
+            self._gpu_temp_val_lbl.set_text(
+                self._format_temp_target(round(self._gpu_temp_scale.get_value()))
+            )
+
+        if not gpu_wmi.available:
+            self._gpu_wmi_info_lbl.set_text(
+                "Атрибуты ASUS WMI (nv_dynamic_boost / nv_temp_target) недоступны на этой системе"
+            )
+            return
+
+        parts: list[str] = []
+        pl = gpu_pl if gpu_pl is not None else self._gpu_limits
+        if pl.available:
+            base_val = gpu_wmi.base_tgp_w if gpu_wmi.base_tgp_w is not None else pl.default_w
+            parts.append(f"Потолок TGP: {pl.current_w} Вт (база {base_val} Вт, макс. {pl.max_w} Вт)")
+        parts.append(f"Dynamic Boost: +{gpu_wmi.dynamic_boost_w} Вт")
+        parts.append(f"Лимит темп.: {gpu_wmi.temp_target_c} °C")
+        parts.append(
+            f"nvidia-powerd: {'активен' if gpu_wmi.nvidia_powerd_active else 'не активен'}"
+        )
+        parts.append(
+            f"Автозагрузка: {'вкл.' if gpu_wmi.persist_boot else 'выкл.'}"
+        )
+        self._gpu_wmi_info_lbl.set_text(" · ".join(parts))
 
     def _update_privilege_ui(self, priv: dict[str, bool], sys_info: Optional[SystemInfo] = None) -> None:
         def _set_badge(lbl: Gtk.Label, text: str, ok: bool) -> None:
@@ -1057,6 +1914,8 @@ class EclipseWindow(Adw.ApplicationWindow):
                 f"ryzenadj: {'ОК' if priv.get('ryzenadj_present') else 'Нет'} · "
                 f"ryzen_smu: {smu_status} · "
                 f"nvidia-smi: {'ОК' if priv.get('nvidia_smi_present') else 'Нет'} · "
+                f"NVML: {'ОК' if priv.get('nvml_available') else 'Нет'} · "
+                f"GPU Helper: {'установлен' if priv.get('gpu_helper_installed') else 'не установлен'} · "
                 f"kscreen-doctor: {'ОК' if priv.get('kscreen_present') else 'Нет'}"
             )
 
@@ -1165,9 +2024,12 @@ class EclipseWindow(Adw.ApplicationWindow):
                 st_ru = st_map.get(snap.battery_status, snap.battery_status)
                 pw = f" {snap.battery_power_w:.1f} Вт" if snap.battery_power_w is not None and snap.battery_power_w > 0.2 else ""
                 lim = f" · лимит {snap.battery_limit_pct}%" if snap.battery_limit_pct is not None else ""
-                self._metric_battery.set_text(f"{snap.battery_pct}% ({st_ru}{pw}{lim})")
+                bat_text = f"{snap.battery_pct}% ({st_ru}{pw}{lim})"
+                self._metric_battery.set_text(bat_text)
+                self._metric_battery.set_tooltip_text(bat_text)
             else:
                 self._metric_battery.set_text("От сети")
+                self._metric_battery.set_tooltip_text(None)
 
             self._ac_badge.set_text("От сети" if snap.on_ac else f"Батарея {snap.battery_pct or ''}%")
 
@@ -1202,15 +2064,19 @@ class EclipseWindow(Adw.ApplicationWindow):
             ok, msg = self.hw.set_profile(pname)
             ctrl = self.hw.read_control_state(self.cfg.gpu_optimized)
             curves = self.hw.get_fan_curves(ctrl.profile_ui)
-            return ok, msg, ctrl, curves
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_wmi = self.hw.get_gpu_wmi_limits()
+            return ok, msg, ctrl, curves, gpu_pl, gpu_wmi
 
         def _done(res) -> None:
-            ok, msg, ctrl, curves = res
+            ok, msg, ctrl, curves, gpu_pl, gpu_wmi = res
             self._apply_control_state(ctrl)
             self._selected_fan_profile = ctrl.profile_ui
             self._fan_curves_cache = curves
             self._refresh_fan_selector_styles()
             self._load_fan_editor_from_cache()
+            self._update_gpu_power_ui(gpu_pl, sync_sliders=False)
+            self._update_gpu_wmi_ui(gpu_wmi, gpu_pl, sync_sliders=False)
             self._set_status(msg if ok else f"Ошибка: {msg}")
 
         self._run_async(_work, _done)
@@ -1298,28 +2164,284 @@ class EclipseWindow(Adw.ApplicationWindow):
             lambda r: self._set_status(r[1]),
         )
 
-    def _on_apply_gpu_clock_limit(self, _btn: Gtk.Button) -> None:
-        mhz = round(self._gpu_clk_scale.get_value())
+    def _on_apply_gpu_tuning(self, _btn: Gtk.Button) -> None:
+        core_mhz = self._snap_step(self._gpu_core_scale.get_value(), 15)
+        mem_mhz = self._snap_step(self._gpu_mem_scale.get_value(), 50)
+        raw_clk = round(self._gpu_clk_scale.get_value())
         hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
-        target = 0 if mhz >= hi else mhz
-        self.cfg.gpu_max_clock_mhz = target
-        save_config(self.cfg)
-        self._set_status("Применение лимита частоты GPU...")
-        self._run_async(
-            lambda: self.hw.apply_gpu_clock_limit(target),
-            lambda r: self._set_status(r[1] if r[0] else f"Ошибка: {r[1]}"),
-        )
+        target_clk = 0 if raw_clk >= hi else raw_clk
 
-    def _on_reset_gpu_clock_limit(self, _btn: Gtk.Button) -> None:
+        self.cfg.gpu_clock_offset_mhz = core_mhz
+        self.cfg.gpu_mem_offset_mhz = mem_mhz
+        self.cfg.gpu_max_clock_mhz = target_clk
+        save_config(self.cfg)
+
+        self._set_status("Применение настроек GPU (NVML)...")
+
+        def _work():
+            ok, msg = self.hw.apply_gpu_tuning(core_mhz, mem_mhz, target_clk)
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_clk = self.hw.get_gpu_clock_info()
+            gpu_tune = self.hw.get_gpu_tuning_info(allow_wake=True)
+            return ok, msg, gpu_pl, gpu_clk, gpu_tune
+
+        def _done(res) -> None:
+            ok, msg, gpu_pl, gpu_clk, gpu_tune = res
+            self._update_gpu_power_ui(gpu_pl, gpu_clk, gpu_tune, sync_sliders=False)
+            self._set_status(msg if ok else f"Ошибка: {msg}")
+
+        self._run_async(_work, _done)
+
+    def _on_reset_gpu_tuning(self, _btn: Gtk.Button) -> None:
         hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
+        self.cfg.gpu_clock_offset_mhz = 0
+        self.cfg.gpu_mem_offset_mhz = 0
         self.cfg.gpu_max_clock_mhz = 0
         save_config(self.cfg)
-        self._gpu_clk_scale.set_value(hi)
-        self._set_status("Сброс частоты GPU на Авто...")
-        self._run_async(
-            lambda: self.hw.apply_gpu_clock_limit(0),
-            lambda r: self._set_status(r[1] if r[0] else f"Ошибка: {r[1]}"),
+
+        self._set_gpu_tuning_sliders(0, 0, None)
+        self._set_status("Сброс настроек GPU в сток...")
+
+        def _work():
+            ok, msg = self.hw.reset_gpu_tuning()
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_clk = self.hw.get_gpu_clock_info()
+            gpu_tune = self.hw.get_gpu_tuning_info(allow_wake=True)
+            return ok, msg, gpu_pl, gpu_clk, gpu_tune
+
+        def _done(res) -> None:
+            ok, msg, gpu_pl, gpu_clk, gpu_tune = res
+            self._update_gpu_power_ui(gpu_pl, gpu_clk, gpu_tune, sync_sliders=False)
+            self._set_status(msg if ok else f"Ошибка: {msg}")
+
+        self._run_async(_work, _done)
+
+    def _on_apply_gpu_wmi_limits(self, _btn: Gtk.Button) -> None:
+        boost_w = round(self._gpu_boost_scale.get_value())
+        temp_c = round(self._gpu_temp_scale.get_value())
+        persist = self._gpu_wmi_persist_switch.get_active()
+        auto_turbo = self._gpu_wmi_turbo_switch.get_active()
+
+        self.cfg.gpu_dynamic_boost_w = boost_w
+        self.cfg.gpu_temp_target_c = temp_c
+        self.cfg.gpu_wmi_persist_boot = persist
+        self.cfg.gpu_wmi_auto_turbo = auto_turbo
+        save_config(self.cfg)
+
+        self._set_status("Применение лимитов мощности и температуры GPU (ASUS WMI)...")
+
+        def _work():
+            ok, msg = self.hw.apply_gpu_wmi_limits(
+                boost_w, temp_c, persist_boot=persist, ensure_turbo=auto_turbo
+            )
+            ctrl = self.hw.read_control_state(self.cfg.gpu_optimized)
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_wmi = self.hw.get_gpu_wmi_limits()
+            return ok, msg, ctrl, gpu_pl, gpu_wmi
+
+        def _done(res) -> None:
+            ok, msg, ctrl, gpu_pl, gpu_wmi = res
+            self._apply_control_state(ctrl)
+            self._update_gpu_power_ui(gpu_pl, sync_sliders=False)
+            self._update_gpu_wmi_ui(gpu_wmi, gpu_pl, sync_sliders=False)
+            self._set_status(msg if ok else f"Ошибка: {msg}")
+
+        self._run_async(_work, _done)
+
+    def _on_reset_gpu_wmi_limits(self, _btn: Gtk.Button) -> None:
+        self.cfg.gpu_dynamic_boost_w = 5
+        self.cfg.gpu_temp_target_c = 75
+        self.cfg.gpu_wmi_persist_boot = False
+        save_config(self.cfg)
+
+        self._gpu_boost_scale.set_value(5)
+        self._gpu_temp_scale.set_value(75)
+        self._gpu_wmi_persist_switch.set_active(False)
+        self._set_status("Сброс лимитов мощности и температуры GPU...")
+
+        def _work():
+            ok, msg = self.hw.reset_gpu_wmi_limits()
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_wmi = self.hw.get_gpu_wmi_limits()
+            return ok, msg, gpu_pl, gpu_wmi
+
+        def _done(res) -> None:
+            ok, msg, gpu_pl, gpu_wmi = res
+            self._update_gpu_power_ui(gpu_pl, sync_sliders=False)
+            self._update_gpu_wmi_ui(gpu_wmi, gpu_pl, sync_sliders=False)
+            self._set_status(msg if ok else f"Ошибка: {msg}")
+
+        self._run_async(_work, _done)
+
+    # --- Game Profile Handlers ---
+
+    def _on_new_profile(self, _btn: Gtk.Button) -> None:
+        existing_ids = {p.id for p in self._profiles}
+        idx = len(self._profiles) + 1
+        name = f"Мой профиль {idx}"
+        pid = make_custom_profile_id(name, existing_ids)
+        prof = GameProfile(
+            id=pid,
+            name=name,
+            description="Пользовательский профиль",
+            builtin=False,
+            asus_profile="Balanced",
+            apply_cpu_tdp=not self.hw.is_eac_locked_kernel(),
+            tdp_spl=45,
+            tdp_sppt=60,
+            tdp_fppt=75,
+            apply_gpu_tuning=True,
+            gpu_clock_offset_mhz=0,
+            gpu_mem_offset_mhz=0,
+            gpu_max_clock_mhz=0,
+            apply_gpu_wmi=True,
+            gpu_dynamic_boost_w=15,
+            gpu_temp_target_c=83,
+            fan_preset="balanced",
+            display_refresh_mode="keep",
+            panel_overdrive=None,
         )
+        self._profiles.append(prof)
+        save_profiles(self._profiles)
+        self._rebuild_profile_cards()
+        self._load_profile_into_editor(prof.id)
+        self._set_status(f"Создан профиль «{prof.name}»")
+
+    def _on_save_current_as_profile(self, _btn: Gtk.Button) -> None:
+        existing_ids = {p.id for p in self._profiles}
+        idx = len(self._profiles) + 1
+        name = f"Мой профиль {idx}"
+        pid = make_custom_profile_id(name, existing_ids)
+
+        hi = self._gpu_clock.max_mhz if self._gpu_clock.available else 3090
+        raw_clk = round(self._gpu_clk_scale.get_value())
+        max_clk = 0 if raw_clk >= hi else max(600, min(3090, raw_clk))
+
+        prof = GameProfile(
+            id=pid,
+            name=name,
+            description="Создан из текущих настроек вкладки «Производительность»",
+            builtin=False,
+            asus_profile=self._ctrl_state.profile_ui,
+            apply_cpu_tdp=not self.hw.is_eac_locked_kernel(),
+            tdp_spl=round(self._spl_scale.get_value()),
+            tdp_sppt=round(self._sppt_scale.get_value()),
+            tdp_fppt=round(self._fppt_scale.get_value()),
+            apply_gpu_tuning=True,
+            gpu_clock_offset_mhz=self._snap_step(self._gpu_core_scale.get_value(), 15),
+            gpu_mem_offset_mhz=self._snap_step(self._gpu_mem_scale.get_value(), 50),
+            gpu_max_clock_mhz=max_clk,
+            apply_gpu_wmi=True,
+            gpu_dynamic_boost_w=round(self._gpu_boost_scale.get_value()),
+            gpu_temp_target_c=round(self._gpu_temp_scale.get_value()),
+            fan_preset="keep",
+            display_refresh_mode="keep",
+            panel_overdrive=None,
+        )
+        self._profiles.append(prof)
+        save_profiles(self._profiles)
+        self._rebuild_profile_cards()
+        self._load_profile_into_editor(prof.id)
+        self._set_status(f"Текущие настройки сохранены в профиль «{prof.name}»")
+
+    def _on_save_profile(self, apply_after: bool = False) -> None:
+        updated = self._read_profile_from_editor()
+        if updated is None:
+            return
+        for i, p in enumerate(self._profiles):
+            if p.id == updated.id:
+                self._profiles[i] = updated
+                break
+        save_profiles(self._profiles)
+        self._rebuild_profile_cards()
+        self._load_profile_into_editor(updated.id)
+        if apply_after:
+            self._on_apply_game_profile(updated.id)
+        else:
+            self._set_status(f"Профиль «{updated.name}» сохранён")
+
+    def _on_reset_or_delete_profile(self, _btn: Gtk.Button) -> None:
+        current = self._find_profile(self._editing_profile_id)
+        if current is None:
+            return
+        if current.builtin:
+            fresh = reset_builtin_profile(current.id)
+            if fresh is None:
+                return
+            for i, p in enumerate(self._profiles):
+                if p.id == current.id:
+                    self._profiles[i] = fresh
+                    break
+            save_profiles(self._profiles)
+            self._rebuild_profile_cards()
+            self._load_profile_into_editor(fresh.id)
+            self._set_status(f"Профиль «{fresh.name}» сброшен к заводским")
+        else:
+            removed_name = current.name
+            self._profiles = [p for p in self._profiles if p.id != current.id]
+            if self.cfg.active_profile_id == current.id:
+                self.cfg.active_profile_id = ""
+                save_config(self.cfg)
+            save_profiles(self._profiles)
+            self._rebuild_profile_cards()
+            if self._profiles:
+                self._load_profile_into_editor(self._profiles[0].id)
+            self._profiles_status_lbl.set_text(self._format_profiles_status_text())
+            self._set_status(f"Профиль «{removed_name}» удалён")
+
+    def _on_apply_game_profile(self, profile_id: str) -> None:
+        prof = self._find_profile(profile_id)
+        if prof is None:
+            return
+        self._set_status(f"Применение профиля «{prof.name}»...")
+        self._profiles_status_lbl.set_text(f"Применение профиля «{prof.name}»...")
+
+        def _work():
+            res: ProfileApplyResult = self.hw.apply_game_profile(prof)
+            ctrl = self.hw.read_control_state(self.cfg.gpu_optimized)
+            curves = self.hw.get_fan_curves(ctrl.profile_ui)
+            gpu_pl = self.hw.get_gpu_power_limits()
+            gpu_clk = self.hw.get_gpu_clock_info()
+            gpu_tune = self.hw.get_gpu_tuning_info(allow_wake=False)
+            gpu_wmi = self.hw.get_gpu_wmi_limits()
+            return res, ctrl, curves, gpu_pl, gpu_clk, gpu_tune, gpu_wmi
+
+        def _done(payload) -> None:
+            res, ctrl, curves, gpu_pl, gpu_clk, gpu_tune, gpu_wmi = payload
+            self._apply_control_state(ctrl)
+            self._selected_fan_profile = ctrl.profile_ui
+            self._fan_curves_cache = curves
+            self._refresh_fan_selector_styles()
+            self._load_fan_editor_from_cache()
+
+            if res.ok:
+                self.cfg.active_profile_id = prof.id
+                if any(s.startswith("CPU ") for s in res.applied_steps):
+                    self.cfg.tdp_spl = prof.tdp_spl
+                    self.cfg.tdp_sppt = prof.tdp_sppt
+                    self.cfg.tdp_fppt = prof.tdp_fppt
+                    self._set_tdp_sliders(prof.tdp_spl, prof.tdp_sppt, prof.tdp_fppt)
+                if any(s.startswith("GPU ") for s in res.applied_steps):
+                    self.cfg.gpu_clock_offset_mhz = prof.gpu_clock_offset_mhz
+                    self.cfg.gpu_mem_offset_mhz = prof.gpu_mem_offset_mhz
+                    self.cfg.gpu_max_clock_mhz = prof.gpu_max_clock_mhz
+                    cap = None if prof.gpu_max_clock_mhz <= 0 else prof.gpu_max_clock_mhz
+                    self._set_gpu_tuning_sliders(
+                        prof.gpu_clock_offset_mhz, prof.gpu_mem_offset_mhz, cap
+                    )
+                if any(s.startswith("Boost ") for s in res.applied_steps):
+                    self.cfg.gpu_dynamic_boost_w = prof.gpu_dynamic_boost_w
+                    self.cfg.gpu_temp_target_c = prof.gpu_temp_target_c
+                save_config(self.cfg)
+
+            self._update_gpu_power_ui(gpu_pl, gpu_clk, gpu_tune, sync_sliders=False)
+            self._update_gpu_wmi_ui(gpu_wmi, gpu_pl, sync_sliders=True)
+            self._last_profile_summary = res.summary
+            self._profiles_status_lbl.set_text(res.summary)
+            self._rebuild_profile_cards()
+            self._set_status(res.summary)
+
+        self._run_async(_work, _done)
 
     # --- Fan Curve Handlers ---
 
@@ -1523,7 +2645,7 @@ class EclipseWindow(Adw.ApplicationWindow):
 
         def _done(res) -> None:
             ok, msg, priv = res
-            self._update_privilege_ui(priv)
+            self._update_privilege_ui(priv, self._sys_info)
             self._set_status(msg if ok else f"Ошибка: {msg}")
 
         self._run_async(_work, _done)
@@ -1538,7 +2660,7 @@ class EclipseWindow(Adw.ApplicationWindow):
 
         def _done(res) -> None:
             ok, msg, priv = res
-            self._update_privilege_ui(priv)
+            self._update_privilege_ui(priv, self._sys_info)
             self._set_status(msg if ok else f"Ошибка: {msg}")
 
         self._run_async(_work, _done)

@@ -56,6 +56,8 @@ class MouseState:
 
     connected: bool = False
     online: bool = False
+    permission_denied: bool = False
+    device_path: str = ""
     device_name: str = "Redragon M808-KS Storm Pro"
     connection_type: str = "2.4 GHz"
     vid_pid: str = "25a7:fa07"

@@ -150,11 +150,28 @@ class MouseService:
     def read_state(self) -> MouseState:
         """Read full mouse state and EEPROM from hardware."""
         with self._lock:
-            if not self._transport.is_available():
+            if hasattr(self._transport, "access_state"):
+                present, accessible = self._transport.access_state()
+            else:
+                present = self._transport.is_available()
+                accessible = present
+
+            if not present:
                 return MouseState(connected=False, online=False)
 
-            _dev_path, vid_pid, prod_name = self._transport.device_info()
+            dev_path, vid_pid, prod_name = self._transport.device_info()
             conn_type = "2.4 GHz" if "2.4g" in prod_name.lower() or vid_pid == "25a7:fa07" else "USB"
+
+            if not accessible:
+                return MouseState(
+                    connected=True,
+                    online=False,
+                    permission_denied=True,
+                    device_path=dev_path,
+                    device_name="Redragon M808-KS Storm Pro",
+                    connection_type=conn_type,
+                    vid_pid=vid_pid,
+                )
 
             bat = self.read_battery(force=True)
             if bat is None or not bat.online:

@@ -125,7 +125,7 @@ window.eclipse-window {{
 .eclipse-header {{
     background-color: {t["bg_inset"]};
     border-bottom: 1px solid {t["border"]};
-    padding: 8px 16px;
+    padding: 8px 14px;
 }}
 
 .eclipse-title {{
@@ -168,7 +168,7 @@ window.eclipse-window {{
     color: {t["text_secondary"]};
     border: none;
     border-radius: 8px;
-    padding: 6px 14px;
+    padding: 6px 11px;
     font-weight: 600;
     font-size: 12px;
 }}
@@ -213,6 +213,12 @@ window.eclipse-window {{
 .eclipse-metric-label {{
     font-size: 11px;
     color: {t["text_secondary"]};
+}}
+
+.eclipse-metric-btn {{
+    padding: 2px 6px;
+    margin: -2px -6px;
+    border-radius: 8px;
 }}
 
 .eclipse-pill-btn {{

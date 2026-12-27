@@ -36,6 +36,10 @@ class HidTransport(Protocol):
 
     def is_available(self) -> bool: ...
 
+    def access_state(self) -> tuple[bool, bool]:
+        """Return (device_present, rw_accessible)."""
+        ...
+
     def device_info(self) -> tuple[str, str, str]:
         """Return (device_path, vid_pid, product_name)."""
         ...
@@ -110,12 +114,16 @@ class LinuxHidrawTransport:
         self._lock = threading.RLock()
         self._last_info: Optional[tuple[str, str, str]] = None
 
-    def is_available(self) -> bool:
+    def access_state(self) -> tuple[bool, bool]:
         info = discover_compx_hidraw(self._vid)
-        if info:
-            self._last_info = info
-            return os.access(info[0], os.R_OK | os.W_OK)
-        return False
+        if not info:
+            return False, False
+        self._last_info = info
+        return True, os.access(info[0], os.R_OK | os.W_OK)
+
+    def is_available(self) -> bool:
+        _present, accessible = self.access_state()
+        return accessible
 
     def device_info(self) -> tuple[str, str, str]:
         info = discover_compx_hidraw(self._vid)
@@ -188,6 +196,7 @@ class MockHidTransport:
         battery_raw: int = 5,
         charging: bool = False,
         fail_writes: bool = False,
+        permission_denied: bool = False,
     ) -> None:
         self.eeprom = bytearray(initial_eeprom if initial_eeprom is not None else bytes([0xFF] * 256))
         if len(self.eeprom) < 256:
@@ -196,11 +205,15 @@ class MockHidTransport:
         self.battery_raw = battery_raw
         self.charging = charging
         self.fail_writes = fail_writes
+        self.permission_denied = permission_denied
         self.write_log: list[tuple[int, bytes]] = []
         self.read_count = 0
 
+    def access_state(self) -> tuple[bool, bool]:
+        return True, not self.permission_denied
+
     def is_available(self) -> bool:
-        return True
+        return not self.permission_denied
 
     def device_info(self) -> tuple[str, str, str]:
         return ("/dev/hidraw-mock", "25a7:fa07", "Compx 2.4G Wireless Receiver (Mock)")

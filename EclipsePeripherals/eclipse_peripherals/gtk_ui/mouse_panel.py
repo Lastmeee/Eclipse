@@ -367,6 +367,8 @@ class RedragonMousePanel(Gtk.Box):
             self._apply_state_to_ui(res)
             if res.connected and res.online:
                 self._on_status(f"Мышь считана: {res.polling_hz} Гц, DPI #{res.active_dpi_index + 1}")
+            elif res.permission_denied:
+                self._on_status(f"Нет прав доступа к {res.device_path} — обновите правила udev во вкладке «Настройки»")
             elif res.connected:
                 self._on_status("Мышь подключена, но спит — пошевелите ей и нажмите «Считать с мыши»")
             else:
@@ -386,6 +388,14 @@ class RedragonMousePanel(Gtk.Box):
                 self._conn_badge.remove_css_class("eclipse-badge-accent")
                 self._bat_badge.set_text("--%")
                 self._dev_sub_lbl.set_text("Подключите 2.4 GHz ресивер или кабель USB-C")
+            elif state.permission_denied:
+                self._conn_badge.set_text("Нет прав hidraw")
+                self._conn_badge.remove_css_class("eclipse-badge-accent")
+                self._bat_badge.set_text("--%")
+                self._dev_sub_lbl.set_text(
+                    f"Найдена ({state.vid_pid} · {state.device_path}), но нет прав R/W. "
+                    "Нажмите «Включить помощник без пароля (Polkit + udev)» во вкладке «Настройки»."
+                )
             elif not state.online:
                 self._conn_badge.set_text(f"{state.connection_type} · Сон")
                 self._conn_badge.remove_css_class("eclipse-badge-accent")

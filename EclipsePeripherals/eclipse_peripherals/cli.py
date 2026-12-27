@@ -12,7 +12,13 @@ from .service import MouseService
 def _cmd_status(svc: MouseService) -> int:
     st = svc.read_state()
     if not st.connected:
-        print("Мышь не обнаружена (проверьте ресивер/кабель и права hidraw).")
+        print("Мышь не обнаружена (проверьте ресивер/кабель).")
+        return 1
+    if st.permission_denied:
+        print(
+            f"Мышь найдена ({st.vid_pid}, {st.device_path}), но нет прав R/W. "
+            "Обновите правило /etc/udev/rules.d/70-eclipse-mouse.rules через «Включить помощник без пароля» в Eclipse."
+        )
         return 1
     if not st.online:
         print(f"{st.device_name} ({st.vid_pid}): подключена, но сейчас спит.")

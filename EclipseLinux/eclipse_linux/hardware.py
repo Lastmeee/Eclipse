@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ctypes
 import getpass
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -13,6 +15,8 @@ from pathlib import Path
 from typing import Optional
 
 import psutil
+
+from .profiles import FAN_PRESET_POINTS, GameProfile
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -88,10 +92,58 @@ class GpuPowerLimits:
 
 
 @dataclass
+class GpuWmiLimits:
+    dynamic_boost_w: int = 5
+    dynamic_boost_min_w: int = 5
+    dynamic_boost_max_w: int = 25
+    temp_target_c: int = 75
+    temp_target_min_c: int = 75
+    temp_target_max_c: int = 87
+    base_tgp_w: Optional[int] = None
+    persist_boot: bool = False
+    nvidia_powerd_active: bool = False
+    available: bool = False
+
+
+@dataclass
+class ProfileApplyResult:
+    ok: bool
+    summary: str
+    applied_steps: list[str] = field(default_factory=list)
+    skipped_steps: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+MEM_NVML_SCALE: int = 2
+
+
+@dataclass
 class GpuClockInfo:
     current_mhz: int = 0
     max_mhz: int = 3090
     available: bool = False
+
+
+@dataclass
+class GpuTuningInfo:
+    core_offset_mhz: int = 0
+    core_min_mhz: int = -300
+    core_max_mhz: int = 400
+    mem_offset_nvml: int = 0
+    mem_min_nvml: int = -1000
+    mem_max_nvml: int = 4000
+    available: bool = False
+
+
+class _NvmlClockOffsetV1(ctypes.Structure):
+    _fields_ = [
+        ("version", ctypes.c_uint),
+        ("type", ctypes.c_uint),
+        ("pstate", ctypes.c_uint),
+        ("clockOffsetMHz", ctypes.c_int),
+        ("minClockOffsetMHz", ctypes.c_int),
+        ("maxClockOffsetMHz", ctypes.c_int),
+    ]
 
 
 @dataclass
@@ -461,6 +513,374 @@ class HardwareBackend:
         if not ok or re.search(r"\b(not supported|unable|error|fail)\b", out, re.IGNORECASE):
             return False, out or "Не удалось ограничить частоту GPU"
         return True, f"Лимит частоты GPU установлен: до {target} МГц"
+
+    @staticmethod
+    def _is_nvml_available() -> bool:
+        try:
+            ctypes.CDLL("libnvidia-ml.so.1")
+            return True
+        except OSError:
+            return False
+
+    def get_gpu_tuning_info(self, allow_wake: bool = False) -> GpuTuningInfo:
+        if self._last_dgpu_disabled or (not allow_wake and not self._is_dgpu_awake()):
+            return GpuTuningInfo(available=False)
+        try:
+            nvml = ctypes.CDLL("libnvidia-ml.so.1")
+            nvml.nvmlInit_v2.argtypes = []
+            nvml.nvmlInit_v2.restype = ctypes.c_int
+            nvml.nvmlShutdown.argtypes = []
+            nvml.nvmlShutdown.restype = ctypes.c_int
+            nvml.nvmlDeviceGetHandleByIndex_v2.argtypes = [ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p)]
+            nvml.nvmlDeviceGetHandleByIndex_v2.restype = ctypes.c_int
+        except OSError:
+            return GpuTuningInfo(available=False)
+
+        if nvml.nvmlInit_v2() != 0:
+            return GpuTuningInfo(available=False)
+
+        try:
+            handle = ctypes.c_void_p()
+            if nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(handle)) != 0:
+                return GpuTuningInfo(available=False)
+
+            get_offsets = getattr(nvml, "nvmlDeviceGetClockOffsets", None)
+            if get_offsets is not None:
+                get_offsets.argtypes = [ctypes.c_void_p, ctypes.POINTER(_NvmlClockOffsetV1)]
+                get_offsets.restype = ctypes.c_int
+
+                def _read_v1(ctype: int) -> Optional[_NvmlClockOffsetV1]:
+                    st = _NvmlClockOffsetV1()
+                    st.version = (1 << 24) | ctypes.sizeof(_NvmlClockOffsetV1)
+                    st.type = ctype
+                    st.pstate = 0
+                    if get_offsets(handle, ctypes.byref(st)) == 0:
+                        return st
+                    return None
+
+                g_st = _read_v1(0)
+                m_st = _read_v1(2)
+                if g_st is not None and m_st is not None:
+                    return GpuTuningInfo(
+                        core_offset_mhz=int(g_st.clockOffsetMHz),
+                        core_min_mhz=int(g_st.minClockOffsetMHz),
+                        core_max_mhz=int(g_st.maxClockOffsetMHz),
+                        mem_offset_nvml=int(m_st.clockOffsetMHz),
+                        mem_min_nvml=int(m_st.minClockOffsetMHz),
+                        mem_max_nvml=int(m_st.maxClockOffsetMHz),
+                        available=True,
+                    )
+
+            get_gpc = getattr(nvml, "nvmlDeviceGetGpcClkVfOffset", None)
+            get_mem = getattr(nvml, "nvmlDeviceGetMemClkVfOffset", None)
+            if get_gpc is not None and get_mem is not None:
+                get_gpc.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+                get_gpc.restype = ctypes.c_int
+                get_mem.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+                get_mem.restype = ctypes.c_int
+                g_val, m_val = ctypes.c_int(0), ctypes.c_int(0)
+                if get_gpc(handle, ctypes.byref(g_val)) == 0 and get_mem(handle, ctypes.byref(m_val)) == 0:
+                    return GpuTuningInfo(
+                        core_offset_mhz=int(g_val.value),
+                        mem_offset_nvml=int(m_val.value),
+                        available=True,
+                    )
+            return GpuTuningInfo(available=False)
+        except Exception:
+            return GpuTuningInfo(available=False)
+        finally:
+            try:
+                nvml.nvmlShutdown()
+            except Exception:
+                pass
+
+    def _resolve_gpu_helper(self) -> Optional[Path]:
+        if self.GPU_TUNE_HELPER.exists() and os.access(self.GPU_TUNE_HELPER, os.X_OK):
+            return self.GPU_TUNE_HELPER
+        if self.LOCAL_GPU_TUNE_HELPER.exists():
+            return self.LOCAL_GPU_TUNE_HELPER
+        return None
+
+    def apply_gpu_tuning(
+        self, core_offset_mhz: int, mem_offset_mhz: int, max_clock_mhz: int
+    ) -> tuple[bool, str]:
+        helper = self._resolve_gpu_helper()
+        if helper is None:
+            return False, "Не найден хелпер eclipse-gpu-tune"
+
+        core = max(-300, min(400, int(core_offset_mhz)))
+        mem_ui = max(-500, min(1500, int(mem_offset_mhz)))
+        mem_nvml = mem_ui * MEM_NVML_SCALE
+
+        info = self.get_gpu_clock_info()
+        hi = info.max_mhz if info.available else 3090
+        raw_clk = int(max_clock_mhz)
+        clk = 0 if (raw_clk <= 0 or raw_clk >= hi) else max(600, min(hi, raw_clk))
+
+        ok, out = _run(
+            [
+                "pkexec",
+                str(helper),
+                "--core-offset",
+                str(core),
+                "--mem-offset-nvml",
+                str(mem_nvml),
+                "--max-clock",
+                str(clk),
+            ],
+            timeout=30.0,
+        )
+        if not ok:
+            return False, out or "Не удалось применить настройки GPU (отменено или ошибка NVML)"
+
+        after = self.get_gpu_tuning_info(allow_wake=True)
+        eff_core = after.core_offset_mhz if after.available else core
+        eff_mem_nvml = after.mem_offset_nvml if after.available else mem_nvml
+        eff_mem_ui = round(eff_mem_nvml / MEM_NVML_SCALE) if MEM_NVML_SCALE > 1 else eff_mem_nvml
+        mem_txt = (
+            f"{eff_mem_ui:+d} МГц ({eff_mem_nvml:+d} MT/s)"
+            if MEM_NVML_SCALE > 1
+            else f"{eff_mem_ui:+d} МГц"
+        )
+        clk_txt = "Авто" if clk == 0 else f"{clk} МГц"
+        return (
+            True,
+            f"Андервольтинг GPU применён: ядро {eff_core:+d} МГц, память {mem_txt}, потолок {clk_txt}",
+        )
+
+    def reset_gpu_tuning(self) -> tuple[bool, str]:
+        helper = self._resolve_gpu_helper()
+        if helper is None:
+            return False, "Не найден хелпер eclipse-gpu-tune"
+        ok, out = _run(["pkexec", str(helper), "--reset"], timeout=30.0)
+        if not ok:
+            return False, out or "Не удалось сбросить настройки GPU"
+        return True, "Настройки GPU сброшены в сток (0 МГц / Авто)"
+
+    # --- GPU WMI Dynamic Boost & Temp Target (asus-nb-wmi) ---
+
+    def get_gpu_wmi_limits(self) -> GpuWmiLimits:
+        boost = _read_int(self.ASUS_WMI_NV_BOOST)
+        temp = _read_int(self.ASUS_WMI_NV_TEMP)
+        base_tgp = _read_int(self.ASUS_ARMOURY_BASE_TGP)
+        ok_pd, out_pd = _run(["systemctl", "is-active", "nvidia-powerd"], timeout=2.0)
+        nv_powerd_active = ok_pd and out_pd.strip() == "active"
+        available = boost is not None and temp is not None
+        return GpuWmiLimits(
+            dynamic_boost_w=boost if boost is not None else 5,
+            dynamic_boost_min_w=5,
+            dynamic_boost_max_w=25,
+            temp_target_c=temp if temp is not None else 75,
+            temp_target_min_c=75,
+            temp_target_max_c=87,
+            base_tgp_w=base_tgp,
+            persist_boot=self.GPU_LIMITS_CONF.exists(),
+            nvidia_powerd_active=nv_powerd_active,
+            available=available,
+        )
+
+    def apply_gpu_wmi_limits(
+        self,
+        dynamic_boost_w: int,
+        temp_target_c: int,
+        persist_boot: bool = True,
+        ensure_turbo: bool = False,
+    ) -> tuple[bool, str]:
+        helper = self._resolve_gpu_helper()
+        if helper is None:
+            return False, "Не найден хелпер eclipse-gpu-tune"
+
+        boost = max(5, min(25, int(dynamic_boost_w)))
+        temp = max(75, min(87, int(temp_target_c)))
+
+        if ensure_turbo and self.get_profile() != "Turbo":
+            ok_prof, msg_prof = self.set_profile("Turbo")
+            if not ok_prof:
+                return False, f"Не удалось переключить профиль в «Турбо»: {msg_prof}"
+
+        cmd = [
+            "pkexec",
+            str(helper),
+            "--dynamic-boost",
+            str(boost),
+            "--temp-target",
+            str(temp),
+            "--persist",
+            "1" if persist_boot else "0",
+        ]
+        ok, out = _run(cmd, timeout=30.0)
+        if not ok:
+            return False, out or "Не удалось применить лимиты мощности/температуры GPU"
+
+        wmi = self.get_gpu_wmi_limits()
+        pl = self.get_gpu_power_limits()
+        tgp_txt = f"TGP {pl.current_w} Вт" if pl.available else "TGP н/д"
+        persist_txt = " (сохранено для автозагрузки)" if wmi.persist_boot else ""
+        return (
+            True,
+            f"Лимиты GPU применены: {tgp_txt}, Dynamic Boost +{wmi.dynamic_boost_w} Вт, "
+            f"T.Target {wmi.temp_target_c} °C{persist_txt}",
+        )
+
+    def reset_gpu_wmi_limits(self) -> tuple[bool, str]:
+        helper = self._resolve_gpu_helper()
+        if helper is None:
+            return False, "Не найден хелпер eclipse-gpu-tune"
+        ok, out = _run(
+            ["pkexec", str(helper), "--wmi-reset", "--persist", "0"],
+            timeout=30.0,
+        )
+        if not ok:
+            return False, out or "Не удалось сбросить лимиты мощности/температуры GPU"
+        return True, "Лимиты GPU сброшены в сток (Dynamic Boost +5 Вт, T.Target 75 °C)"
+
+    # --- Complete Game Profile Application ---
+
+    def apply_game_profile(self, profile: GameProfile) -> ProfileApplyResult:
+        applied: list[str] = []
+        skipped: list[str] = []
+        warnings: list[str] = []
+        errors: list[str] = []
+
+        prof_ru = {"Silent": "Тихий", "Balanced": "Баланс", "Turbo": "Турбо"}.get(
+            profile.asus_profile, profile.asus_profile
+        )
+        fan_ru = {
+            "default": "Заводские",
+            "quiet": "Тихая",
+            "balanced": "Баланс",
+            "max_cooling": "Макс. охл.",
+        }
+
+        # 1. ASUS profile (must be applied first so EC sets base TGP and active fan-curve slot)
+        ok_prof, msg_prof = self.set_profile(profile.asus_profile)
+        if ok_prof:
+            applied.append(f"ASUS: {prof_ru}")
+        else:
+            errors.append(f"ASUS: {msg_prof}")
+
+        # 2. Fan curves for the target ASUS profile
+        if profile.fan_preset == "keep":
+            skipped.append("Вентиляторы (не менять)")
+        elif profile.fan_preset == "default":
+            ok_fan, msg_fan = self.reset_fan_curves(profile.asus_profile)
+            if ok_fan:
+                applied.append("Вент.: Заводские")
+            else:
+                warnings.append(f"Вентиляторы: {msg_fan}")
+        elif profile.fan_preset in FAN_PRESET_POINTS:
+            pts = FAN_PRESET_POINTS[profile.fan_preset]
+            ok_cpu_f, msg_cpu_f = self.set_fan_curve(profile.asus_profile, "CPU", pts, True)
+            ok_gpu_f, msg_gpu_f = self.set_fan_curve(profile.asus_profile, "GPU", pts, True)
+            if ok_cpu_f and ok_gpu_f:
+                applied.append(f"Вент.: {fan_ru.get(profile.fan_preset, profile.fan_preset)}")
+            else:
+                warnings.append(f"Вентиляторы: {msg_cpu_f if not ok_cpu_f else msg_gpu_f}")
+
+        # 3. GPU WMI + GPU NVML in a single pkexec eclipse-gpu-tune call (without --persist)
+        gpu_args: list[str] = []
+        gpu_desc: list[str] = []
+        if profile.apply_gpu_wmi:
+            if self.ASUS_WMI_NV_BOOST.exists() and self.ASUS_WMI_NV_TEMP.exists():
+                boost = max(5, min(25, int(profile.gpu_dynamic_boost_w)))
+                temp = max(75, min(87, int(profile.gpu_temp_target_c)))
+                gpu_args.extend(["--dynamic-boost", str(boost), "--temp-target", str(temp)])
+                gpu_desc.append(f"Boost +{boost} Вт / {temp} °C")
+            else:
+                skipped.append("GPU WMI (недоступно)")
+
+        if profile.apply_gpu_tuning:
+            if self._last_dgpu_disabled:
+                skipped.append("GPU NVML (dGPU отключена)")
+            else:
+                info = self.get_gpu_clock_info()
+                hi = info.max_mhz if info.available else 3090
+                core = max(-300, min(400, int(profile.gpu_clock_offset_mhz)))
+                mem_ui = max(-500, min(1500, int(profile.gpu_mem_offset_mhz)))
+                mem_nvml = mem_ui * MEM_NVML_SCALE
+                raw_clk = int(profile.gpu_max_clock_mhz)
+                clk = 0 if (raw_clk <= 0 or raw_clk >= hi) else max(600, min(hi, raw_clk))
+                gpu_args.extend(
+                    [
+                        "--core-offset",
+                        str(core),
+                        "--mem-offset-nvml",
+                        str(mem_nvml),
+                        "--max-clock",
+                        str(clk),
+                    ]
+                )
+                clk_txt = "Авто" if clk == 0 else f"{clk} МГц"
+                gpu_desc.append(f"GPU {core:+d}/{mem_ui:+d} МГц ({clk_txt})")
+
+        if gpu_args:
+            helper = self._resolve_gpu_helper()
+            if helper is None:
+                errors.append("Не найден хелпер eclipse-gpu-tune")
+            else:
+                ok_gpu, out_gpu = _run(["pkexec", str(helper), *gpu_args], timeout=30.0)
+                if ok_gpu:
+                    applied.extend(gpu_desc)
+                else:
+                    errors.append(f"GPU: {out_gpu or 'ошибка eclipse-gpu-tune'}")
+
+        # 4. CPU TDP (ryzenadj) with EAC safety guard
+        if not profile.apply_cpu_tdp:
+            skipped.append("CPU TDP (выкл. в профиле)")
+        elif self.is_eac_locked_kernel() and not self.is_ryzen_smu_loaded():
+            skipped.append("CPU TDP (ядро EAC)")
+        else:
+            ok_cpu, msg_cpu = self.apply_ryzen_tdp(
+                profile.tdp_spl, profile.tdp_sppt, profile.tdp_fppt
+            )
+            if ok_cpu:
+                applied.append(f"CPU {profile.tdp_spl}/{profile.tdp_sppt}/{profile.tdp_fppt} Вт")
+            else:
+                warnings.append(f"CPU TDP: {msg_cpu}")
+
+        # 5. Display refresh rate & Panel Overdrive
+        if profile.display_refresh_mode in ("max", "min"):
+            out_name, modes = self.get_display_modes()
+            if modes:
+                target_mode = modes[-1] if profile.display_refresh_mode == "max" else modes[0]
+                if not target_mode.active:
+                    ok_disp, msg_disp = self.set_display_mode(out_name, target_mode.mode_id)
+                    if ok_disp:
+                        applied.append(f"{round(target_mode.refresh_hz)} Гц")
+                    else:
+                        warnings.append(f"Экран: {msg_disp}")
+                else:
+                    applied.append(f"{round(target_mode.refresh_hz)} Гц")
+
+        if profile.panel_overdrive is not None:
+            ok_od, msg_od = self.set_armoury("panel_overdrive", 1 if profile.panel_overdrive else 0)
+            if ok_od:
+                applied.append(f"Overdrive {'Вкл' if profile.panel_overdrive else 'Выкл'}")
+            else:
+                warnings.append(f"Overdrive: {msg_od}")
+
+        ok = len(errors) == 0
+        parts: list[str] = []
+        if ok:
+            parts.append(f"Профиль «{profile.name}» применён")
+        else:
+            parts.append(f"Профиль «{profile.name}» применён с ошибками")
+        if applied:
+            parts.append(", ".join(applied))
+        if skipped:
+            parts.append(f"Пропущено: {', '.join(skipped)}")
+        if warnings:
+            parts.append(f"Предупреждения: {'; '.join(warnings)}")
+        if errors:
+            parts.append(f"Ошибки: {'; '.join(errors)}")
+
+        return ProfileApplyResult(
+            ok=ok,
+            summary=" · ".join(parts),
+            applied_steps=applied,
+            skipped_steps=skipped,
+            warnings=warnings,
+        )
 
     # --- Fan Curves ---
 
@@ -855,9 +1275,19 @@ class HardwareBackend:
     AUTOSTART_FILE = Path.home() / ".config" / "autostart" / "io.github.lastmeee.Eclipse.desktop"
     POLKIT_RULE = Path("/etc/polkit-1/rules.d/50-eclipse-asus.rules")
     UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-tuf-kbd.rules")
-    MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-mouse.rules")
+    MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/70-eclipse-mouse.rules")
+    LEGACY_MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-mouse.rules")
     RYZEN_SMU_SYSFS = Path("/sys/kernel/ryzen_smu_drv")
     RYZEN_SMU_LOAD_CONF = Path("/etc/modules-load.d/ryzen_smu.conf")
+    GPU_TUNE_HELPER = Path("/usr/local/sbin/eclipse-gpu-tune")
+    LOCAL_GPU_TUNE_HELPER = Path(__file__).resolve().parent.parent / "scripts" / "eclipse-gpu-tune"
+    ASUS_WMI_NV_BOOST = Path("/sys/devices/platform/asus-nb-wmi/nv_dynamic_boost")
+    ASUS_WMI_NV_TEMP = Path("/sys/devices/platform/asus-nb-wmi/nv_temp_target")
+    ASUS_ARMOURY_BASE_TGP = Path(
+        "/sys/class/firmware-attributes/asus-armoury/attributes/nv_base_tgp/current_value"
+    )
+    GPU_LIMITS_CONF = Path("/etc/eclipse-gpu-limits.conf")
+    GPU_LIMITS_SERVICE = Path("/etc/systemd/system/eclipse-gpu-limits.service")
 
     def is_autostart_enabled(self) -> bool:
         return self.AUTOSTART_FILE.exists()
@@ -948,6 +1378,7 @@ class HardwareBackend:
 
     def get_privilege_status(self) -> dict[str, bool]:
         ok_asusd, out_asusd = _run(["systemctl", "is-active", "asusd"], timeout=2.0)
+        ok_svc, out_svc = _run(["systemctl", "is-enabled", "eclipse-gpu-limits.service"], timeout=2.0)
         return {
             "asusd_active": ok_asusd and out_asusd.strip() == "active",
             "ryzenadj_present": shutil.which("ryzenadj") is not None,
@@ -955,6 +1386,9 @@ class HardwareBackend:
             "ryzen_smu_autoload": self.RYZEN_SMU_LOAD_CONF.exists(),
             "eac_locked_kernel": self.is_eac_locked_kernel(),
             "nvidia_smi_present": shutil.which("nvidia-smi") is not None,
+            "nvml_available": self._is_nvml_available(),
+            "gpu_helper_installed": self.GPU_TUNE_HELPER.exists() and os.access(self.GPU_TUNE_HELPER, os.X_OK),
+            "gpu_limits_service_enabled": ok_svc and out_svc.strip() == "enabled",
             "kscreen_present": shutil.which("kscreen-doctor") is not None,
             "polkit_rule_installed": self.POLKIT_RULE.exists() or self.UDEV_RULE.exists(),
             "mouse_udev_installed": self.MOUSE_UDEV_RULE.exists(),
@@ -965,11 +1399,13 @@ class HardwareBackend:
         user = getpass.getuser()
         ryzenadj_bin = shutil.which("ryzenadj") or "/usr/bin/ryzenadj"
         nvsmi_bin = shutil.which("nvidia-smi") or "/usr/bin/nvidia-smi"
+        gpu_helper_bin = str(self.GPU_TUNE_HELPER)
         polkit_js = (
             "polkit.addRule(function(action, subject) {\n"
             "    if (action.id == \"org.freedesktop.policykit.exec\" &&\n"
             f"        (action.lookup(\"program\") == \"{ryzenadj_bin}\" ||\n"
-            f"         action.lookup(\"program\") == \"{nvsmi_bin}\") &&\n"
+            f"         action.lookup(\"program\") == \"{nvsmi_bin}\" ||\n"
+            f"         action.lookup(\"program\") == \"{gpu_helper_bin}\") &&\n"
             f"        subject.user == \"{user}\" && subject.local && subject.active) {{\n"
             "        return polkit.Result.YES;\n"
             "    }\n"
@@ -982,28 +1418,50 @@ class HardwareBackend:
         mouse_udev_txt = (
             'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="25a7", MODE="0660", TAG+="uaccess"\n'
         )
+        gpu_limits_unit = (
+            "[Unit]\n"
+            "Description=Apply saved Eclipse GPU WMI power and temperature limits\n"
+            "After=asusd.service multi-user.target\n"
+            "Wants=asusd.service\n"
+            "\n"
+            "[Service]\n"
+            "Type=oneshot\n"
+            f"ExecStart={self.GPU_TUNE_HELPER} --apply-saved\n"
+            "RemainAfterExit=yes\n"
+            "\n"
+            "[Install]\n"
+            "WantedBy=multi-user.target\n"
+        )
         script = (
+            f"install -Dm755 -o root -g root {shlex.quote(str(self.LOCAL_GPU_TUNE_HELPER))} {self.GPU_TUNE_HELPER}\n"
             f"cat > {self.POLKIT_RULE} << 'EOF'\n{polkit_js}EOF\n"
             f"chmod 644 {self.POLKIT_RULE}\n"
             f"cat > {self.UDEV_RULE} << 'EOF'\n{udev_txt}EOF\n"
             f"chmod 644 {self.UDEV_RULE}\n"
             f"cat > {self.MOUSE_UDEV_RULE} << 'EOF'\n{mouse_udev_txt}EOF\n"
             f"chmod 644 {self.MOUSE_UDEV_RULE}\n"
+            f"rm -f {self.LEGACY_MOUSE_UDEV_RULE}\n"
+            f"cat > {self.GPU_LIMITS_SERVICE} << 'EOF'\n{gpu_limits_unit}EOF\n"
+            f"chmod 644 {self.GPU_LIMITS_SERVICE}\n"
             f"printf 'ryzen_smu\\n' > {self.RYZEN_SMU_LOAD_CONF}\n"
             f"chmod 644 {self.RYZEN_SMU_LOAD_CONF}\n"
+            "systemctl daemon-reload >/dev/null 2>&1 || true\n"
+            "systemctl enable eclipse-gpu-limits.service >/dev/null 2>&1 || true\n"
             "modprobe ryzen_smu >/dev/null 2>&1 || true\n"
             f"if [ -e {self.KBD_RGB_MODE_PATH} ]; then chmod 0666 {self.KBD_RGB_MODE_PATH}; fi\n"
             "udevadm control --reload-rules >/dev/null 2>&1 || true\n"
-            "udevadm trigger --subsystem-match=hidraw >/dev/null 2>&1 || true\n"
+            "udevadm trigger --action=add --subsystem-match=hidraw >/dev/null 2>&1 || true\n"
         )
         ok, out = _run(["pkexec", "/bin/sh", "-c", script], timeout=30.0)
         if ok:
-            return True, "Правила Polkit (CPU/GPU), udev (подсветка) и автозагрузка ryzen_smu установлены"
+            return True, "Правила Polkit (CPU/GPU), udev (подсветка), сервис лимитов GPU и автозагрузка ryzen_smu установлены"
         return False, out or "Не удалось установить правила (отменено)"
 
     def remove_passwordless_rules(self) -> tuple[bool, str]:
         script = (
-            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE} {self.MOUSE_UDEV_RULE}\n"
+            "systemctl disable --now eclipse-gpu-limits.service >/dev/null 2>&1 || true\n"
+            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE} {self.MOUSE_UDEV_RULE} {self.LEGACY_MOUSE_UDEV_RULE} {self.GPU_TUNE_HELPER} {self.GPU_LIMITS_SERVICE} {self.GPU_LIMITS_CONF}\n"
+            "systemctl daemon-reload >/dev/null 2>&1 || true\n"
             f"if [ -e {self.KBD_RGB_MODE_PATH} ]; then chmod 0200 {self.KBD_RGB_MODE_PATH}; fi\n"
             "udevadm control --reload-rules >/dev/null 2>&1 || true\n"
         )
