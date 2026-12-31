@@ -1276,6 +1276,7 @@ class HardwareBackend:
     POLKIT_RULE = Path("/etc/polkit-1/rules.d/50-eclipse-asus.rules")
     UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-tuf-kbd.rules")
     MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/70-eclipse-mouse.rules")
+    KEYBOARD_UDEV_RULE = Path("/etc/udev/rules.d/70-eclipse-keyboard.rules")
     LEGACY_MOUSE_UDEV_RULE = Path("/etc/udev/rules.d/99-eclipse-mouse.rules")
     RYZEN_SMU_SYSFS = Path("/sys/kernel/ryzen_smu_drv")
     RYZEN_SMU_LOAD_CONF = Path("/etc/modules-load.d/ryzen_smu.conf")
@@ -1392,6 +1393,7 @@ class HardwareBackend:
             "kscreen_present": shutil.which("kscreen-doctor") is not None,
             "polkit_rule_installed": self.POLKIT_RULE.exists() or self.UDEV_RULE.exists(),
             "mouse_udev_installed": self.MOUSE_UDEV_RULE.exists(),
+            "keyboard_udev_installed": self.KEYBOARD_UDEV_RULE.exists(),
             "kbd_rgb_writable": self.KBD_RGB_MODE_PATH.exists() and os.access(self.KBD_RGB_MODE_PATH, os.W_OK),
         }
 
@@ -1418,6 +1420,9 @@ class HardwareBackend:
         mouse_udev_txt = (
             'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="25a7", MODE="0660", TAG+="uaccess"\n'
         )
+        kbd_udev_txt = (
+            'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0416", ATTRS{idProduct}=="b23c", MODE="0660", TAG+="uaccess"\n'
+        )
         gpu_limits_unit = (
             "[Unit]\n"
             "Description=Apply saved Eclipse GPU WMI power and temperature limits\n"
@@ -1440,6 +1445,8 @@ class HardwareBackend:
             f"chmod 644 {self.UDEV_RULE}\n"
             f"cat > {self.MOUSE_UDEV_RULE} << 'EOF'\n{mouse_udev_txt}EOF\n"
             f"chmod 644 {self.MOUSE_UDEV_RULE}\n"
+            f"cat > {self.KEYBOARD_UDEV_RULE} << 'EOF'\n{kbd_udev_txt}EOF\n"
+            f"chmod 644 {self.KEYBOARD_UDEV_RULE}\n"
             f"rm -f {self.LEGACY_MOUSE_UDEV_RULE}\n"
             f"cat > {self.GPU_LIMITS_SERVICE} << 'EOF'\n{gpu_limits_unit}EOF\n"
             f"chmod 644 {self.GPU_LIMITS_SERVICE}\n"
@@ -1460,7 +1467,7 @@ class HardwareBackend:
     def remove_passwordless_rules(self) -> tuple[bool, str]:
         script = (
             "systemctl disable --now eclipse-gpu-limits.service >/dev/null 2>&1 || true\n"
-            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE} {self.MOUSE_UDEV_RULE} {self.LEGACY_MOUSE_UDEV_RULE} {self.GPU_TUNE_HELPER} {self.GPU_LIMITS_SERVICE} {self.GPU_LIMITS_CONF}\n"
+            f"rm -f {self.POLKIT_RULE} {self.UDEV_RULE} {self.MOUSE_UDEV_RULE} {self.KEYBOARD_UDEV_RULE} {self.LEGACY_MOUSE_UDEV_RULE} {self.GPU_TUNE_HELPER} {self.GPU_LIMITS_SERVICE} {self.GPU_LIMITS_CONF}\n"
             "systemctl daemon-reload >/dev/null 2>&1 || true\n"
             f"if [ -e {self.KBD_RGB_MODE_PATH} ]; then chmod 0200 {self.KBD_RGB_MODE_PATH}; fi\n"
             "udevadm control --reload-rules >/dev/null 2>&1 || true\n"

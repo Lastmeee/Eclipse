@@ -36,6 +36,7 @@ class EclipseConfig:
     thermal_reactive: bool = False
     start_minimized: bool = False
     mouse_sync_aura: bool = False
+    keyboard_sync_aura: bool = False
 
 
 def load_config() -> EclipseConfig:

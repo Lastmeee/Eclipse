@@ -169,6 +169,8 @@ class EclipseWindow(Adw.ApplicationWindow):
             },
             initial_sync_aura=self.cfg.mouse_sync_aura,
             on_sync_aura_changed=self._on_mouse_sync_aura_changed,
+            initial_kbd_sync_aura=self.cfg.keyboard_sync_aura,
+            on_kbd_sync_aura_changed=self._on_kbd_sync_aura_changed,
         )
 
         nav_items: list[tuple[str, str]] = [
@@ -2573,11 +2575,15 @@ class EclipseWindow(Adw.ApplicationWindow):
             lambda: self.hw.set_kbd_brightness(level),
             lambda r: self._set_status(r[1]),
         )
-        if self.cfg.mouse_sync_aura and not self.cfg.thermal_reactive:
+        if (self.cfg.mouse_sync_aura or self.cfg.keyboard_sync_aura) and not self.cfg.thermal_reactive:
             self._peripherals.sync_from_aura(self.cfg.aura_mode, self.cfg.aura_color, self.cfg.aura_speed, level)
 
     def _on_mouse_sync_aura_changed(self, enabled: bool) -> None:
         self.cfg.mouse_sync_aura = enabled
+        save_config(self.cfg)
+
+    def _on_kbd_sync_aura_changed(self, enabled: bool) -> None:
+        self.cfg.keyboard_sync_aura = enabled
         save_config(self.cfg)
 
     def _on_mouse_battery_updated(self, bat: Optional[object]) -> None:
@@ -2612,7 +2618,7 @@ class EclipseWindow(Adw.ApplicationWindow):
             lambda: self.hw.set_aura_effect(mode, c1, self.cfg.aura_color2, spd),
             lambda r: self._set_status(r[1]),
         )
-        if self.cfg.mouse_sync_aura:
+        if self.cfg.mouse_sync_aura or self.cfg.keyboard_sync_aura:
             self._peripherals.sync_from_aura(mode, c1, spd, self.cfg.aura_brightness)
 
     # --- Settings Handlers ---
@@ -2647,6 +2653,8 @@ class EclipseWindow(Adw.ApplicationWindow):
             ok, msg, priv = res
             self._update_privilege_ui(priv, self._sys_info)
             self._set_status(msg if ok else f"Ошибка: {msg}")
+            if ok:
+                self._peripherals.refresh()
 
         self._run_async(_work, _done)
 
@@ -2662,6 +2670,8 @@ class EclipseWindow(Adw.ApplicationWindow):
             ok, msg, priv = res
             self._update_privilege_ui(priv, self._sys_info)
             self._set_status(msg if ok else f"Ошибка: {msg}")
+            if ok:
+                self._peripherals.refresh()
 
         self._run_async(_work, _done)
 

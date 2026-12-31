@@ -27,16 +27,19 @@ class PeripheralsBridge:
         self.available: bool = False
         self.last_error: str = ""
         self._service: Any = None
+        self._keyboard_service: Any = None
         self._page: Any = None
 
         try:
             _ensure_peripherals_on_path()
-            from eclipse_peripherals import MouseService  # type: ignore[import-not-found]
+            from eclipse_peripherals import ArdorKeyboardService, MouseService  # type: ignore[import-not-found]
             from eclipse_peripherals.gtk_ui import PeripheralsPage  # type: ignore[import-not-found]
 
             self._MouseService = MouseService
+            self._ArdorKeyboardService = ArdorKeyboardService
             self._PeripheralsPage = PeripheralsPage
             self._service = MouseService()
+            self._keyboard_service = ArdorKeyboardService()
             self.available = True
         except Exception as exc:
             self.last_error = str(exc)
@@ -51,6 +54,8 @@ class PeripheralsBridge:
         get_aura_state: Callable[[], dict[str, str]],
         initial_sync_aura: bool,
         on_sync_aura_changed: Callable[[bool], None],
+        initial_kbd_sync_aura: bool = False,
+        on_kbd_sync_aura_changed: Optional[Callable[[bool], None]] = None,
     ) -> Optional[Any]:
         if not self.available or self._service is None:
             return None
@@ -63,6 +68,9 @@ class PeripheralsBridge:
                 get_aura_state=get_aura_state,
                 initial_sync_aura=initial_sync_aura,
                 on_sync_aura_changed=on_sync_aura_changed,
+                keyboard_service=self._keyboard_service,
+                initial_kbd_sync_aura=initial_kbd_sync_aura,
+                on_kbd_sync_aura_changed=on_kbd_sync_aura_changed,
             )
             return self._page
         except Exception as exc:

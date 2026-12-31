@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .keyboard_models import KeyboardLighting
+from .keyboard_protocol import KBD_RGB_CODE_TO_ID, KBD_RGB_MODE_MAP
+from .keyboard_service import ArdorKeyboardService
 from .protocol import RGB_CODE_TO_ID, RGB_MODE_MAP
 from .service import MouseService
 
@@ -64,8 +67,34 @@ def _cmd_dump(svc: MouseService) -> int:
     return 0
 
 
+def _cmd_kbd_status(ksvc: ArdorKeyboardService) -> int:
+    st = ksvc.read_state()
+    if not st.connected:
+        print("Клавиатура ARDOR (0416:b23c) не обнаружена.")
+        return 1
+    if st.permission_denied:
+        print(
+            f"Клавиатура найдена ({st.vid_pid}, {st.device_path}), но нет прав R/W. "
+            "Обновите правило /etc/udev/rules.d/70-eclipse-keyboard.rules через «Включить помощник без пароля» в Eclipse."
+        )
+        return 1
+    print(f"Устройство: {st.device_name} [{st.vid_pid}]")
+    print(f"Путь:       {st.device_path}")
+    print(f"Прошивка:   {st.firmware_version or 'не определена'}")
+    print(f"Серийник:   {st.serial_number or '--'}")
+    print(f"Эффекты:    {st.supported_effects or 'нет ответа'}")
+    print(f"Бок. свет:  {'да ' + str(st.supported_side_effects) if st.has_side_light else 'нет'}")
+    print(f"Профилей:   {len(st.profiles)} (активен: {st.active_profile.name if st.active_profile else '--'})")
+    print(f"Макросов:   {len(st.macros)}")
+    return 0
+
+
+def _cmd_kbd_probe(ksvc: ArdorKeyboardService) -> int:
+    return _cmd_kbd_status(ksvc)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="eclipse-peripherals", description="Redragon Storm Pro CLI")
+    parser = argparse.ArgumentParser(prog="eclipse-peripherals", description="Eclipse Peripherals CLI (Storm Pro & ARDOR Immortality mini)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="Показать текущее состояние мыши")
     sub.add_parser("backup", help="Сохранить бэкап EEPROM (если ещё не создан)")
@@ -84,7 +113,49 @@ def main(argv: list[str] | None = None) -> int:
     p_led.add_argument("--brightness", type=lambda x: int(x, 0), default=0x80)
     p_led.add_argument("--speed", type=int, default=3)
 
+    # ARDOR GAMING Immortality mini (0416:b23c) commands
+    sub.add_parser("kbd-status", help="Показать состояние клавиатуры ARDOR (0416:b23c)")
+    sub.add_parser("kbd-probe", help="Выполнить read-only опрос прошивки и режимов клавиатуры")
+    sub.add_parser("kbd-reset", help="Заводской сброс клавиатуры (команда 0x14)")
+
+    p_kled = sub.add_parser("kbd-led", help="Установить режим и цвет подсветки клавиатуры ARDOR")
+    p_kled.add_argument("--mode", default="static")
+    p_kled.add_argument("--color", default="38BDF8")
+    p_kled.add_argument("--bg", default="000000")
+    p_kled.add_argument("--brightness", type=int, choices=[0, 1, 2, 3, 4], default=3)
+    p_kled.add_argument("--speed", type=int, choices=[0, 1, 2, 3, 4], default=2)
+    p_kled.add_argument("--direction", type=int, choices=list(range(8)), default=0)
+    p_kled.add_argument("--rainbow", action="store_true")
+
     args = parser.parse_args(argv)
+    if args.cmd.startswith("kbd-"):
+        ksvc = ArdorKeyboardService()
+        if args.cmd == "kbd-status":
+            return _cmd_kbd_status(ksvc)
+        if args.cmd == "kbd-probe":
+            return _cmd_kbd_probe(ksvc)
+        if args.cmd == "kbd-reset":
+            ok, msg, _ = ksvc.factory_reset()
+            print(msg)
+            return 0 if ok else 1
+        if args.cmd == "kbd-led":
+            eff_id = int(args.mode, 0) if args.mode.isdigit() or args.mode.startswith("0x") else KBD_RGB_CODE_TO_ID.get(args.mode, 0)
+            info = KBD_RGB_MODE_MAP.get(eff_id)
+            lt = KeyboardLighting(
+                enabled=args.brightness > 0,
+                effect_id=eff_id,
+                brightness=args.brightness,
+                speed=args.speed,
+                direction=args.direction,
+                full_color=bool(args.rainbow),
+                fg_hex=args.color.strip().lstrip("#").upper(),
+                bg_hex=args.bg.strip().lstrip("#").upper(),
+            )
+            ok, msg, _ = ksvc.apply_lighting(lt)
+            mode_txt = info.label_ru if info else str(eff_id)
+            print(f"{msg} ({mode_txt})" if ok else msg)
+            return 0 if ok else 1
+
     svc = MouseService()
 
     if args.cmd == "status":

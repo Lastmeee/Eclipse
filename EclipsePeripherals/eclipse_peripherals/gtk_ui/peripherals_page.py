@@ -10,8 +10,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
+from ..keyboard_service import ArdorKeyboardService
 from ..models import MouseBattery, PeripheralDescriptor
 from ..service import MouseService
+from .keyboard_panel import ArdorKeyboardPanel
 from .mouse_panel import RedragonMousePanel
 
 
@@ -27,6 +29,9 @@ class PeripheralsPage(Gtk.Box):
         get_aura_state: Callable[[], dict[str, str]],
         initial_sync_aura: bool,
         on_sync_aura_changed: Callable[[bool], None],
+        keyboard_service: Optional[ArdorKeyboardService] = None,
+        initial_kbd_sync_aura: bool = False,
+        on_kbd_sync_aura_changed: Optional[Callable[[bool], None]] = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.set_margin_top(16)
@@ -35,6 +40,7 @@ class PeripheralsPage(Gtk.Box):
         self.set_margin_end(18)
 
         self._service = service
+        self._keyboard_service: ArdorKeyboardService = keyboard_service or ArdorKeyboardService()
         self._devices: tuple[PeripheralDescriptor, ...] = (
             PeripheralDescriptor(
                 id="redragon-storm-pro",
@@ -44,12 +50,11 @@ class PeripheralsPage(Gtk.Box):
                 available=True,
             ),
             PeripheralDescriptor(
-                id="external-keyboard",
-                name="Внешняя клавиатура",
+                id="ardor-immortality-mini",
+                name="ARDOR Immortality mini",
                 category="keyboard",
-                subtitle="Скоро (в разработке)",
-                available=False,
-                coming_soon=True,
+                subtitle="Клавиатура · USB · RGB / Бинды / Макросы",
+                available=True,
             ),
         )
 
@@ -100,6 +105,16 @@ class PeripheralsPage(Gtk.Box):
             on_sync_aura_changed=on_sync_aura_changed,
         )
         self._stack.add_named(self._mouse_panel, "redragon-storm-pro")
+
+        self._keyboard_panel = ArdorKeyboardPanel(
+            service=self._keyboard_service,
+            executor=executor,
+            on_status=on_status,
+            get_aura_state=get_aura_state,
+            initial_sync_aura=initial_kbd_sync_aura,
+            on_sync_aura_changed=on_kbd_sync_aura_changed or (lambda _v: None),
+        )
+        self._stack.add_named(self._keyboard_panel, "ardor-immortality-mini")
         self.append(self._stack)
 
         self._select_device("redragon-storm-pro")
@@ -111,9 +126,12 @@ class PeripheralsPage(Gtk.Box):
 
     def set_palette(self, tokens: dict[str, str]) -> None:
         self._mouse_panel.set_palette(tokens)
+        self._keyboard_panel.set_palette(tokens)
 
     def refresh(self) -> None:
         self._mouse_panel.refresh()
+        self._keyboard_panel.refresh()
 
     def sync_from_aura(self, aura_mode: str, color_hex: str, speed: str, brightness: str) -> None:
         self._mouse_panel.sync_from_aura(aura_mode, color_hex, speed, brightness)
+        self._keyboard_panel.sync_from_aura(aura_mode, color_hex, speed, brightness)

@@ -4,7 +4,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Lastmeee/Eclipse?color=F20D2F&label=Download%20Eclipse&style=for-the-badge)](https://github.com/Lastmeee/Eclipse/releases/latest) [![License: MIT](https://img.shields.io/github/license/Lastmeee/Eclipse?color=262630&label=License&style=for-the-badge)](LICENSE)
 
-### Скачать готовую сборку (`Release v2.2.0`)
+### Скачать готовую сборку (`Release v2.3.0`)
 - **[`Eclipse.exe` (~3.5 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse.exe)** — компактный однофайловый запуск для Windows (требуется [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0)).
 - **[`Eclipse-Standalone-win-x64.exe` (~72 МБ)](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Standalone-win-x64.exe)** — полностью автономный файл для Windows (работает без установки .NET).
 - **[`Eclipse-Linux.tar.gz`](https://github.com/Lastmeee/Eclipse/releases/latest/download/Eclipse-Linux.tar.gz)** — нативная версия для Linux (`EclipseLinux + EclipsePeripherals`).
@@ -163,6 +163,7 @@ dotnet publish EclipseCommand\EclipseCommand.csproj -c Release -r win-x64 --no-s
 - **Вкладка «Периферия» и поддержка мыши Redragon M808-KS Storm Pro (`v2.1.0`)**: изолированный модуль `EclipsePeripherals/`, частота опроса (`125–1000 Гц`), режимы и цвета DPI (`100–16000`, 1–5 ступеней), RGB-подсветка с живым Cairo-превью, отображение заряда батареи на «Обзоре», синхронизация с Aura клавиатуры, автобэкап EEPROM и правило udev (`70-eclipse-mouse.rules`).
 - **Вкладка «Профиль» (`v2.2.0`)**: ручной выбор и редактор профилей производительности (`Повседневный`, `Dota 2`, `Fortnite (EAC)`, `Dying Light / Сюжетки AAA` + пользовательские в `~/.config/eclipse-linux/profiles.json`) с автоматическим пропуском `ryzenadj` на EAC-ядре.
 - **Андервольтинг/разгон GPU (NVML) и лимиты ASUS WMI (`v2.2.0`)**: root-хелпер `eclipse-gpu-tune` (оффсеты ядра и GDDR7 памяти, потолок частоты), управление `nv_dynamic_boost` (`+5…+25 Вт`) и `nv_temp_target` (`75…87 °C`) с автоприменением при загрузке через `eclipse-gpu-limits.service`, диагностика `ryzen_smu` / EAC-ядра и прав `hidraw` для мыши.
+- **Клавиатура ARDOR GAMING Immortality mini (`v2.3.0`)**: нативная поддержка `0416:b23c` (Winbond/Nuvoton NUC121, `0xFF1B:0x91`) во вкладке «Периферия» — режимы RGB-подсветки и поклавишное рисование с живым Cairo-превью (68 кл. / 61 кл.), аппаратные бинды и слои `Default`/`FN1`, игровой режим `Win-Lock`, живая запись и редактор аппаратных макросов (до 9 слотов в памяти), профили с импортом/экспортом JSON, синхронизация с Aura и правило udev (`70-eclipse-keyboard.rules`).
 
 ### Требования и установка на Linux
 - `asusctl` / `asusd`, Python 3, `python-gobject` (`GTK 4.0`, `Adw 1`), `python-cairo`, `python-psutil`
